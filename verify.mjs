@@ -72,7 +72,16 @@ assert.deepEqual((await (await hosted('/api/state',next)).json()).goals,goals)
 assert.equal((await (await hosted('/api/state',cookie(await hosted('/login','',{password:code})))).json()).birth,'1992-05-06')
 console.log('isolation, Google mock and host transfer ok')
 assert.equal((await call('/api/admin')).status,403)
-assert.equal((await call('/admin',guest)).status,403)
+for (const session of ['',guest]){
+ for (const route of ['/admin','/admin/']){
+  const gate=await call(route,session)
+  const body=await gate.text()
+  assert.equal(gate.status,200)
+  assert.match(body,/Вход в админку/)
+  assert(!body.includes('Уникальные пользователи'))
+ }
+}
+assert.equal((await call('/admin/login',guest,{password:code})).status,401)
 assert.equal((await call('/api/admin',guest)).status,403)
 assert.equal((await call('/api/game',guest,{},initial.account)).status,200)
 const panel=await (await call('/admin',linked)).text()
@@ -93,3 +102,9 @@ const metrics=await (await call('/api/admin',linked,null,'',{...opts,CF_ACCOUNT_
 assert.equal(metrics.cloud.reads,600)
 assert.equal(metrics.cloud.requests,99)
 console.log('admin ok')
+
+const elevated=cookie(await call('/admin/login',guest,{password}))
+assert.equal((await call('/api/admin',elevated)).status,200)
+assert.equal((await call('/api/admin',guest)).status,403)
+assert.equal((await (await call('/api/state',again)).json()).birth,'1992-05-06')
+console.log('owner access ok')

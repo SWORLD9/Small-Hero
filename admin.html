@@ -57,7 +57,7 @@ async function load(){
  $('#msg').textContent='Обновляю…'
  try{
  const r=await fetch('/api/admin?'+new URLSearchParams({offset,q}),{cache:'no-store'})
- if([401,403].includes(r.status))return location.replace('/')
+ if([401,403].includes(r.status))return location.replace('/admin')
  if(!r.ok)throw Error()
  const data=await r.json();if(n===seq)draw(data)
  }catch{$('#msg').textContent='Нет свежих данных. Попробуй обновить страницу.'}
@@ -66,7 +66,7 @@ $('#reload').onclick=load
 $('form').onsubmit=e=>{e.preventDefault();q=$('input').value;offset=0;load()}
 $('#next').onclick=()=>{offset+=40;load()}
 $('#prev').onclick=()=>{offset=Math.max(0,offset-40);load()}
-document.onvisibilitychange=()=>{if(document.hidden)$('main').hidden=true;else load()}
+document.onvisibilitychange=()=>{if(document.hidden){seq++;$('main').hidden=true;$('#msg').textContent='Загрузка…'}else load()}
 window.onpageshow=e=>{if(e.persisted)load()}
 load()
 </script></html>

@@ -16,7 +16,7 @@ for name in ['sync', 'progress', 'goals', 'dashboard', 'games']:
     app = app.replace(tag, read('sync.js' if name == 'sync' else f'client/{name}.js'))
 
 assets = dict(
-    html=app, loginPage=read('login.html'), adminPage=read('admin.html'),
+    html=app, loginPage=read('login.html'), ownerPage=read("owner.html"), adminPage=read('admin.html'),
     icon=base64.b64encode(Path('icon.png').read_bytes()).decode(),
     schema=read('0000_hero.sql'), migrations=statements('0001_accounts.sql'),
     adminSchema=statements('0002_admin.sql')

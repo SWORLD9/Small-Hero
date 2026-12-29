@@ -12,7 +12,7 @@ function valid({revision,goals,birth}){
  return true
 }
 export default {async fetch(req,env){
- const path=new URL(req.url).pathname
+ const path=new URL(req.url).pathname.replace(/^\/admin\/$/,'/admin')
  const headers={'Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}
  const json=(obj,status=200)=>Response.json(obj,{status,headers})
 
@@ -64,12 +64,13 @@ export default {async fetch(req,env){
   await write('DELETE FROM hero_sessions WHERE token=?',session)
   return new Response(null,{status:204,headers:{...headers,'Set-Cookie':cookie('hero','',0)}})
  }
- if(['/login','/register'].includes(path)&&req.method==='POST'){
+ if(['/login','/register','/admin/login'].includes(path)&&req.method==='POST'){
   const {password}=await req.json().catch(()=>({}))||{}
   if(typeof password!=='string'||password.length>512)return json({},401)
   const key=await crypto.subtle.importKey('raw',enc(secret),{name:'HMAC',hash:'SHA-256'},false,['sign','verify'])
   const sig=await crypto.subtle.sign('HMAC',key,enc('check:'+secret))
-  if(await crypto.subtle.verify('HMAC',key,sig,enc('check:'+password)))return path==='/login'?finish('personal'):json({},409)
+  if(await crypto.subtle.verify('HMAC',key,sig,enc('check:'+password)))return path!=='/register'?finish('personal'):json({},409)
+  if(path==='/admin/login')return json({},401)
   if(!/^SH-[0-9a-f]{40}$/.test(password))return json({},401)
   const id='key:'+await digest(password)
   if(path==='/register'){
@@ -110,7 +111,10 @@ export default {async fetch(req,env){
   }
  }
  if(path==='/admin'||path==='/api/admin'){
-  if(!owner&&path==="/admin")return redirect("/")
+  if(path==='/admin'&&req.method==='GET'&&owner!=='personal'){
+   const note=owner?' Сейчас открыт другой профиль. Вход переключит аккаунт в этом браузере. Цели двух профилей останутся раздельными.':' Введи пароль Small Hero, заданный в Cloudflare как HERO_PASSWORD.'
+   return new Response(ownerPage.replace('<!--switch-->',note),{headers:{...headers,'Content-Type':'text/html;charset=utf-8'}})
+  }
   if(owner!=='personal'||req.method!=='GET')return json({},403)
   if(path==='/admin')return new Response(adminPage,{headers:{...headers,'Content-Type':'text/html;charset=utf-8'}})
   return json(await report(env,req,now))

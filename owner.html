@@ -1,0 +1,27 @@
+<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080a10"><title>Вход в админку · Small Hero</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:12vh 24px 40px;max-width:440px;background:radial-gradient(ellipse at top,#122823,transparent 440px),#080a10;color:#f5f7ff;font:16px/1.5 -apple-system,Arial;color-scheme:dark}
+img{border-radius:18px}h1{margin:18px 0 8px;font-size:30px}p{color:#bdc6d6}button,input{border-radius:16px;display:block;padding:15px;width:100%;font:inherit;margin:10px 0;border:1px solid #ffffff24;background:#ffffff0b}button{color:#09241a;background:#91f2cc;font-weight:600;cursor:pointer}a{color:#91f2cc;text-decoration:none}#msg{color:#ffc3b0}
+</style>
+<img src="/icon.png" width="64" alt="">
+<h1>Вход в админку</h1>
+<p>Панель Small Hero доступна только владельцу.<!--switch--></p>
+<form><label>Пароль владельца<input type="password" name="password" autocomplete="current-password" required maxlength="512"></label>
+<button>Войти как владелец</button></form>
+<p id="msg" role="alert"></p><a href="/">Вернуться в Small Hero</a>
+<script>
+document.querySelector('form').onsubmit=async e=>{
+ e.preventDefault()
+ const button=document.querySelector('button'),msg=document.querySelector('#msg')
+ button.disabled=true
+ msg.textContent='Проверяю…'
+ try{
+ const r=await fetch('/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:e.target.password.value})})
+ if(r.status===204)return location.replace('/admin')
+ msg.textContent=r.status===401?'Проверь пароль владельца Small Hero.':'Не удалось войти. Попробуй ещё раз.'
+ }catch{msg.textContent='Проверь подключение к интернету.'}
+ finally{button.disabled=false}
+}
+</script></html>
