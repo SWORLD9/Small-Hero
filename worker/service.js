@@ -22,7 +22,14 @@ export default {async fetch(req,env){
  const secret=env.HERO_PASSWORD
  const origin=new URL(req.url).origin
  const login=()=>new Response(`<!doctype html><html lang=ru><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=apple-mobile-web-app-capable content=yes><link rel=apple-touch-icon href=/icon.png><link rel=manifest href=/manifest.webmanifest><title>Small Hero</title><style>body{background:#080a10;color:white;font:17px system-ui;max-width:360px;margin:17vh auto;padding:20px}button,input{display:block;box-sizing:border-box;margin:16px 0;width:100%;font:inherit;padding:16px;border:none;border-radius:16px}button{background:#91f2cc}input{color:white;background:#20242e}</style><img width=64 style="border-radius:15px" src=/icon.png><h1>Small Hero</h1><form><label>Личный пароль<input type=password name=password autocomplete=current-password required></label><button>Войти</button><p role=alert></p></form><script>document.querySelector('form').onsubmit=async e=>{e.preventDefault();try{let r=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:e.target.password.value})});if(r.ok)location.replace('/');else document.querySelector('p').textContent=r.status===401?'Неверный пароль':'Вход временно недоступен'}catch{document.querySelector('p').textContent='Проверь интернет'}}</script></html>`,{headers:{...headers,'Content-Type':'text/html;charset=utf-8','Content-Security-Policy':"frame-ancestors 'none'; form-action 'self'"}})
- if(!secret||secret.length<24)return json({},503)
+ if(!secret||secret.length<24){
+  if(path!=='/')return json({error:'setup_required'},503)
+  return new Response(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Настройка Small Hero</title>
+  <style>body{max-width:400px;margin:12vh auto;padding:24px;background:#080a10;color:#f5f7ff;font:17px/1.5 system-ui}p{color:#bdc5d3}code{color:#91f2cc}a{display:block;text-align:center;background:#91f2cc;color:#071914;padding:12px;border-radius:16px;text-decoration:none;font-weight:600}</style>
+  <img src="/icon.png" width="64" style="border-radius:16px" alt=""><h1>Small Hero</h1><h2>Настрой пароль для входа</h2>
+  <p>В Cloudflare открой Worker → Settings → Variables and Secrets. Добавь или обнови секрет <code>HERO_PASSWORD</code>.</p>
+  <p>Используй случайный пароль длиной от 24 символов. Сохрани его в менеджере паролей и нажми Deploy.</p><a href="/">Проверить настройку</a></html>`,{status:503,headers:{...headers,'Content-Type':'text/html; charset=utf-8'}})
+ }
  if(req.method!=='GET' && (req.headers.get('origin')!==origin||req.headers.get('content-type')!=='application/json'))return json({},403)
  const enc=s=>new TextEncoder().encode(s)
  const key=await crypto.subtle.importKey('raw',enc(secret),{name:'HMAC',hash:'SHA-256'},false,['sign','verify'])

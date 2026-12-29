@@ -27,3 +27,8 @@ assert.equal((await send(a,{...state,goals:[{}]})).status,400)
 assert.equal((await (await send(a,null,'/manifest.webmanifest')).json()).display,'standalone')
 console.log('ok')
 assert.equal((await send(a,{},'/logout')).headers.get('set-cookie').includes('Max-Age=0'),true)
+for(const secret of [undefined,'short']){
+ const setup=await worker.fetch(new Request('https://example.com/'),{HERO_PASSWORD:secret})
+ assert.equal(setup.status,503)
+ assert.match(await setup.text(),/HERO_PASSWORD/)
+}
