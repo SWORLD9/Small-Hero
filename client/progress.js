@@ -29,4 +29,6 @@ function score(g,span=[]){
  let fact=g.log.filter(e=>!lo||e.date>=lo&&e.date<=hi).reduce((a,e)=>a+e.amount,0)/g.target
  return {fact,plan:days(hi?dayNo(hi):end)/len,elapsed:days(Math.min(dayNo(today()),hi?dayNo(hi):end))/len}
 }
-const types=['Галочка','Количество','Накопления','Регулярная · число повторов за срок','Вручную · %','Составная · по подцелям']
+// Code 2 in older accounts and backups used the same amount log as code 1.
+const goalType=type=>type===2?1:type
+const types=['Галочка','Количество',null,'Регулярная · повторы','Вручную · %','Составная · по подцелям']

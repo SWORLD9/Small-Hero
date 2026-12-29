@@ -1,16 +1,31 @@
+function showDateForm(){
+ // Keep the native picker, but give touch screens a fixed-width local date.
+ for(const input of dlg.querySelectorAll('input[type=date]')){
+  const box=document.createElement('span'),text=document.createElement('span')
+  box.className='date-field'
+  text.setAttribute('aria-hidden','true')
+  input.replaceWith(box)
+  box.append(text,input)
+  const update=()=>{text.textContent=input.value?input.value.split('-').reverse().join('.'):'ДД.ММ.ГГГГ'}
+  input.oninput=input.onchange=update
+  update()
+ }
+ dlg.showModal()
+ dlg.scrollTop=0
+}
 function edit(id=0,parent=0){
  const old=get(id),p=get(old?old.parent:parent),branch=old&&kids(id).length
- const g=old||{title:'',skill:'',start:p?p.start:today(),end:p?p.end:'',weight:1,type:0,target:1,log:[],color:p?'':colors[skills().length%5]}
+ const g=old?{...old,type:goalType(old.type)}:{title:'',skill:'',start:p?p.start:today(),end:p?p.end:'',weight:1,type:0,target:1,log:[],color:p?'':colors[skills().length%5]}
  const field=(label,html)=>'<label>'+label+html+'</label>'
  dlg.innerHTML=`<form><div class="line"><h2>${old?'Изменить цель':p?'Новая подцель':'Новая цель'}</h2><button type=button onclick="dlg.close()" aria-label="Закрыть">✕</button></div>
  ${p?'<small>Внутри «'+esc(p.title)+'»</small>':''}
  ${field('Название','<input name=title required maxlength=100 placeholder="Английский до C1" value="'+esc(g.title)+'">')}
- ${p?'':field('Навык на графике','<input name=skill maxlength=60 list=skills placeholder="По умолчанию — название цели" value="'+esc(g.skill)+'"><datalist id=skills>'+skills().map(s=>'<option value="'+esc(s)+'">').join('')+'</datalist>')}
+ ${p?'':field('Навык на графике','<input name=skill maxlength=60 list=skills placeholder="Как название цели" value="'+esc(g.skill)+'"><datalist id=skills>'+skills().map(s=>'<option value="'+esc(s)+'">').join('')+'</datalist>')}
  <div class=pair>${field('Начало','<input name=start required type=date value="'+g.start+'">')}${field('Срок','<input name=end required type=date value="'+g.end+'">')}</div>
  <div class=pair>${field('Цвет','<input name=color type=color value="'+(p&&!g.color?color(p):g.color)+'">')}${field('Вес','<input type=number name=weight min=0.01 max=1000000 step=0.01 required value="'+g.weight+'">')}</div>
- <small>Цвет навыка общий для его основных целей. Вес 2 даёт вдвое больший вклад, чем 1 на этом уровне.</small>
+ <small>${p?'':'У целей одного навыка общий цвет. '}Вес 2 даёт вдвое больший вклад, чем вес 1.</small>
  ${p?'<label><input type=checkbox name=inherit '+(!g.color?'checked':'')+'> Цвет родительской цели</label>':''}
- ${branch?'<p>Прогресс рассчитывается по подцелям.</p>':field('Как считать прогресс','<select name=kind>'+types.map((v,i)=>'<option value="'+i+'" '+(g.type===i?'selected':'')+'>'+v+'</option>').join('')+'</select>')+
+ ${branch?'<p>Прогресс рассчитывается по подцелям.</p>':field('Как считать прогресс','<select name=kind>'+types.map((v,i)=>v&&'<option value="'+i+'" '+(g.type===i?'selected':'')+'>'+v+'</option>').join('')+'</select>')+
  '<div id=metric>'+field('План за весь срок','<input type=number name=target step=0.01 min=0.01 max=1000000000000 value="'+g.target+'">')+'</div><div id=current>'+field('Уже выполнено','<input type=number name=amount step=0.01 min=0 max=1000000000000 value="'+total(g)+'">')+'</div><label id=check><input type=checkbox name=done '+(total(g)?'checked':'')+'> Выполнено</label>'}
  <p role=alert></p><button class=primary>Сохранить</button>${old?'<button type=button class=danger>Удалить цель</button>':''}</form>`
  const f=$('form'),a=f.elements
@@ -19,7 +34,7 @@ function edit(id=0,parent=0){
  if(!branch){
  function sync(){
  let t=+a.kind.value
- $('#metric').hidden=a.target.disabled=![1,2,3].includes(t)
+ $('#metric').hidden=a.target.disabled=![1,3].includes(t)
  a.target.required=!a.target.disabled
  $('#current').hidden=a.amount.disabled=t===0||t===5
  $('#check').hidden=t!==0
@@ -61,7 +76,7 @@ function edit(id=0,parent=0){
  if(!p)next=next.map(x=>!x.parent&&x.skill===skill?{...x,color:item.color}:x)
  commit(next)
  }
- dlg.showModal()
+ showDateForm()
 }
 function toggle(id){
  let x=get(id)
@@ -88,7 +103,7 @@ async function restore(input){
  if(!Array.isArray(file)&&!(file.birth===''||typeof file.birth==='string'&&/^\d{4}-\d\d-\d\d$/.test(file.birth)))throw Error()
  if(!Array.isArray(data))throw Error()
  for(const g of data){
- if(!Number.isSafeInteger(g.id)||g.id<=0||seen.has(g.id)||!seen.has(g.parent)||typeof g.title!=='string'||typeof g.skill!=='string'||typeof g.color!=='string'||!/^#[a-f0-9]{6}$/i.test(g.color)&&!(g.parent&&g.color==='')||![g.start,g.end,...g.log.map(e=>e.date)].every(d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(dayNo(d)))||![g.weight,g.target,...g.log.map(e=>e.amount)].every(v=>Number.isFinite(v)&&v>0)||!Number.isInteger(g.type)||!types[g.type])throw Error()
+ if(!Number.isSafeInteger(g.id)||g.id<=0||seen.has(g.id)||!seen.has(g.parent)||typeof g.title!=='string'||typeof g.skill!=='string'||typeof g.color!=='string'||!/^#[a-f0-9]{6}$/i.test(g.color)&&!(g.parent&&g.color==='')||![g.start,g.end,...g.log.map(e=>e.date)].every(d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(dayNo(d)))||![g.weight,g.target,...g.log.map(e=>e.amount)].every(v=>Number.isFinite(v)&&v>0)||!Number.isInteger(g.type)||!types[goalType(g.type)])throw Error()
  seen.add(g.id)
  }
  if(confirm('Заменить данные этого аккаунта данными из копии?'))commit(data,Array.isArray(file)?birth:file.birth)
@@ -116,7 +131,7 @@ function upcoming(){
 function birthday(){
  dlg.innerHTML='<form><h2>Возраст на графике</h2><label>Дата рождения<input type=date required max="'+today()+'" value="'+birth+'"></label><p>Дата синхронизируется между устройствами.</p><button class=primary>Сохранить</button><button type=button onclick="dlg.close()">Отмена</button></form>'
  $('form').onsubmit=e=>{e.preventDefault();commit(db,$('dialog input').value)}
- dlg.showModal()
+ showDateForm()
 }
 let birth=''
 function age(){
