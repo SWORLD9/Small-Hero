@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS hero_state (
+ owner TEXT PRIMARY KEY NOT NULL,
+ revision INTEGER NOT NULL,
+ payload TEXT NOT NULL
+);

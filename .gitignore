@@ -4,3 +4,5 @@ node_modules/
 .wrangler/
 .configured
 small-hero-*.json
+worker/index.js
+wrangler.json

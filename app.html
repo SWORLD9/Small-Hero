@@ -1,0 +1,255 @@
+<!doctype html><html lang="ru"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Small Hero</title>
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at top,#102324,transparent 380px),#080a10;color:#f5f7ff;font:16px -apple-system,BlinkMacSystemFont,Arial;margin:auto;max-width:560px;padding:30px 16px 130px;--m:#91f2cc;color-scheme:dark}header,.row,.tabs,nav{display:flex;align-items:center;justify-content:space-between}header{color:var(--m);font-weight:700;letter-spacing:1px;font-size:14px}small,p{color:#a4adbf;letter-spacing:0;font-weight:400}h1{letter-spacing:-1px;margin:16px 0}h3{margin:24px 0 12px}button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;padding:10px 4px;border-radius:15px}button:active{transform:scale(.97)}.tabs,nav,article,details{background:#ffffff09;border:1px solid #ffffff16;border-radius:21px;padding:4px}.tabs button,nav button{flex:1;font-size:clamp(11px,3.2vw,14px);color:#aab3c2;font-weight:600}.tabs .on{background:var(--m);color:#06231b}nav{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(94%,530px);background:#191d27de;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:0 8px 36px #0009;border-radius:30px}nav .on{background:#8afad41a;color:var(--m)}nav button{border-radius:25px}svg{display:block;margin:0 auto 4px;width:23px;height:23px}canvas{display:block;width:100%;max-width:412px;margin:auto;cursor:pointer}.center{text-align:center;font-size:13px}.row{width:100%;text-align:left;gap:10px;padding:14px 8px;border-bottom:1px solid #ffffff10;border-radius:0}.row span{flex:1}.row:last-child{border:none}article,details{padding:12px;margin-bottom:10px}summary{cursor:pointer;padding:6px}details details{margin:10px 0 0 8px}.grid{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:4px}.grid button{background:#ffffff08;border-radius:8px}body.play{overflow:hidden;padding:0}.play header,.play nav,.play h1{display:none}
+.feed{position:fixed;inset:0;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none}
+.feed article{height:100%;scroll-snap-align:start;scroll-snap-stop:always;margin:0;border:0;border-radius:0;background:radial-gradient(ellipse at 30% 0,var(--t),transparent 70%),#090c14;display:flex;flex-direction:column;padding:calc(66px + env(safe-area-inset-top)) 22px calc(18px + env(safe-area-inset-bottom))}
+.quiz{margin:auto;width:min(100%,460px)}.quiz h2{font-size:clamp(22px,3.6vh,34px);letter-spacing:-.6px;margin:16px 0 26px}.quiz button{display:block;background:#ffffff0e;border:1px solid #ffffff17;width:100%;margin:10px 0;padding:16px;font-size:18px}.quiz p{min-height:52px;line-height:1.35}.exit{position:fixed;top:calc(14px + env(safe-area-inset-top));right:18px;background:#ffffff15;border-radius:50%;width:44px;height:44px;font-size:22px}.hint{text-align:center;color:#bbc4d5;font-size:14px}
+@media(max-height:750px){.quiz button{padding:10px;margin:6px 0}.quiz h2,.quiz p{margin:8px 0}.quiz p{font-size:14px}}
+@media(max-height:520px){.feed article{height:auto;min-height:100%}}
+.heat{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;gap:3px}.heat i{aspect-ratio:1;border-radius:3px;background:var(--m)}b{color:var(--m)}
+
+dialog{width:min(94%,460px);max-height:92dvh;background:#141922;color:white;border:1px solid #ffffff21;padding:20px;border-radius:25px;overflow:auto}dialog::backdrop{background:#010409ba;backdrop-filter:blur(6px)}
+body:has(dialog[open]){overflow:hidden}dialog h2{margin:0;font-size:21px}
+label{display:block;margin:14px 0 6px;font-size:14px;color:#ccd3df}
+input:not([hidden],[type=checkbox]),select{display:block;margin-top:6px;width:100%;min-width:0;padding:10px;background:#242b37;border:1px solid #ffffff17;border-radius:12px;height:46px;font:16px -apple-system,Arial;color:white}
+input[type=checkbox]{accent-color:var(--m);width:20px;height:20px;vertical-align:middle}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pair label{min-width:0}
+.line{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.primary,.danger{display:block;width:100%;background:var(--m);color:#052319;font-weight:650;padding:14px}
+.danger,[role=alert]{color:#ff9e98;background:none}
+section{background:#151a23;border:1px solid #ffffff12;border-radius:19px;margin:9px 0;padding:4px 12px}
+section button,.line button{color:var(--m);min-height:44px;font-size:14px}
+section .name{flex:1;text-align:left;color:white;font-size:16px;font-weight:600;min-width:0}
+.name small{display:block;margin-top:5px;font-size:12px}.bar{height:4px;border-radius:4px;background:#ffffff13;overflow:hidden}.bar i{display:block;background:var(--c);height:100%}
+section .line:first-child button:not(.name){color:var(--c);font-size:16px}
+h3,.name,.row span,small{overflow-wrap:anywhere}
+</style>
+<header>✧ SMALL HERO <small></small></header><main></main><nav></nav><dialog></dialog>
+<script>
+const $=s=>document.querySelector(s),names=['Спорт','Шахматы','Английский','Код','Здоровье'],colors=['#81f3c7','#ffcf79','#78bdff','#bd9aff','#ff909d'],icons=['↗','♞','Aa','〈〉','♡'],labels=['Ближайшие','Развитие','Цели','Игры'],paths=['M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M7 15h3','M12 3a9 9 0 1 0 9 9H12zM15 2v7h7Q21 3 15 2','M4 6l2 2 4-5M4 16l2 2 4-5M13 6h8M13 16h8','M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2Z']
+let page=1,period=0,focusId=0,cal=0,day=0
+const tabs=(list,n,action)=>'<div class=tabs>'+list.map((x,i)=>'<button class="'+(n===i?'on':'')+'" onclick="'+action+'='+i+';render()">'+x+'</button>').join('')+'</div>'
+const key='small-hero.goals.1', dlg=$('dialog'), storeNotice=$('header small')
+let db=[],saved='',closed=new Set()
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+function load(){
+ try{saved=localStorage.getItem(key)||'[]';db=JSON.parse(saved);storeNotice.textContent='На устройстве'}
+ catch{storeNotice.textContent='Без сохранения'}
+}
+load()
+function commit(next){
+ const json=JSON.stringify(next)
+ try{
+ if((localStorage.getItem(key)||'[]')!==saved && saved){alert('В другой вкладке появились изменения. Обнови страницу.');return}
+ localStorage.setItem(key,json);saved=json;storeNotice.textContent='На устройстве'
+ }catch{storeNotice.textContent='Без сохранения';if(!confirm('Браузер не разрешает сохранение. Продолжить до закрытия страницы? Можно скачать копию в «Целях».'))return}
+ db=next;dlg.close();render()
+}
+const get=id=>db.find(g=>g.id===id),kids=id=>db.filter(g=>g.parent===id)
+const roots=()=>kids(0),skills=()=>[...new Set(roots().map(g=>g.skill))]
+const group=s=>roots().filter(g=>g.skill===s)
+const color=g=>g.color||(g.parent?color(get(g.parent)):colors[0])
+const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
+const today=()=>iso(new Date()),dayNo=s=>Date.parse(s+'T00:00:00Z')/86400000
+const fmt=s=>new Date(s+'T12:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'})
+function range(){
+ let d=new Date(),y=d.getFullYear(),m=d.getMonth(),n=d.getDate()-(d.getDay()+6)%7,q=Math.floor((m+1)/3)*3-1
+ return [[null,null],[new Date(2027,0,1),new Date(2031,11,31)],[new Date(y,0,1),new Date(y,11,31)],[new Date(y,q,1),new Date(y,q+3,0)],[new Date(y,m,1),new Date(y,m+1,0)],[new Date(y,m,n),new Date(y,m,n+6)]][period].map(x=>x&&iso(x))
+}
+const round=n=>Math.round(n*100)/100, pct=n=>round(n*100).toLocaleString('ru')+'%'
+const total=g=>round(g.log.reduce((a,e)=>a+e.amount,0))
+function combine(list,span){
+ let sum=0,out={fact:0,plan:0,elapsed:0}
+ for(const g of list){
+  const v=score(g,span)
+  sum+=g.weight
+  for(const k in out)out[k]+=v[k]*g.weight
+ }
+ for(const k in out)out[k]/=sum||1
+ return out
+}
+function score(g,span=[]){
+ const sub=kids(g.id)
+ if(sub.length)return combine(sub,span)
+ let [lo,hi]=span,from=dayNo(g.start),end=dayNo(g.end),len=end-from+1
+ function days(until){return Math.max(0,Math.min(end,until)-Math.max(from,lo?dayNo(lo):from)+1)}
+ let fact=g.log.filter(e=>!lo||e.date>=lo&&e.date<=hi).reduce((a,e)=>a+e.amount,0)/g.target
+ return {fact,plan:days(hi?dayNo(hi):end)/len,elapsed:days(Math.min(dayNo(today()),hi?dayNo(hi):end))/len}
+}
+const types=['Галочка','Количество','Накопления','Регулярная · число повторов за срок','Вручную · %','Составная · по подцелям']
+function edit(id=0,parent=0){
+ const old=get(id),p=get(old?old.parent:parent),branch=old&&kids(id).length
+ const g=old||{title:'',skill:'',start:p?p.start:today(),end:p?p.end:'',weight:1,type:0,target:1,log:[],color:p?'':colors[skills().length%5]}
+ const field=(label,html)=>'<label>'+label+html+'</label>'
+ dlg.innerHTML=`<form><div class="line"><h2>${old?'Изменить цель':p?'Новая подцель':'Новая цель'}</h2><button type=button onclick="dlg.close()" aria-label="Закрыть">✕</button></div>
+ ${p?'<small>Внутри «'+esc(p.title)+'»</small>':''}
+ ${field('Название','<input name=title required maxlength=100 placeholder="Английский до C1" value="'+esc(g.title)+'">')}
+ ${p?'':field('Навык на графике','<input name=skill maxlength=60 list=skills placeholder="По умолчанию — название цели" value="'+esc(g.skill)+'"><datalist id=skills>'+skills().map(s=>'<option value="'+esc(s)+'">').join('')+'</datalist>')}
+ <div class=pair>${field('Начало','<input name=start required type=date value="'+g.start+'">')}${field('Срок','<input name=end required type=date value="'+g.end+'">')}</div>
+ <div class=pair>${field('Цвет','<input name=color type=color value="'+(p&&!g.color?color(p):g.color)+'">')}${field('Вес','<input type=number name=weight min=0.01 max=1000000 step=0.01 required value="'+g.weight+'">')}</div>
+ <small>Цвет навыка общий для его основных целей. Вес 2 даёт вдвое больший вклад, чем 1 на этом уровне.</small>
+ ${p?'<label><input type=checkbox name=inherit '+(!g.color?'checked':'')+'> Цвет родительской цели</label>':''}
+ ${branch?'<p>Прогресс рассчитывается по подцелям.</p>':field('Как считать прогресс','<select name=kind>'+types.map((v,i)=>'<option value="'+i+'" '+(g.type===i?'selected':'')+'>'+v+'</option>').join('')+'</select>')+
+ '<div id=metric>'+field('План за весь срок','<input type=number name=target step=0.01 min=0.01 max=1000000000000 value="'+g.target+'">')+'</div><div id=current>'+field('Уже выполнено','<input type=number name=amount step=0.01 min=0 max=1000000000000 value="'+total(g)+'">')+'</div><label id=check><input type=checkbox name=done '+(total(g)?'checked':'')+'> Выполнено</label>'}
+ <p role=alert></p><button class=primary>Сохранить</button>${old?'<button type=button class=danger>Удалить цель</button>':''}</form>`
+ const f=$('form'),a=f.elements
+ if(!p)a.skill.onchange=()=>{const existing=group(a.skill.value.trim())[0];if(existing)a.color.value=existing.color}
+ if(p)a.color.oninput=()=>a.inherit.checked=false
+ if(!branch){
+ function sync(){
+ let t=+a.kind.value
+ $('#metric').hidden=a.target.disabled=![1,2,3].includes(t)
+ a.target.required=!a.target.disabled
+ $('#current').hidden=a.amount.disabled=t===0||t===5
+ $('#check').hidden=t!==0
+ }
+ a.kind.onchange=sync;sync()
+ }
+ if(old)$('.danger').onclick=()=>{
+ if(confirm('Удалить «'+g.title+'» вместе со всеми подцелями и записями?')){
+ const ids=new Set([id]);for(const x of db)if(ids.has(x.parent))ids.add(x.id)
+ commit(db.filter(x=>!ids.has(x.id)))
+ }}
+ f.onsubmit=e=>{
+ e.preventDefault()
+ const err=m=>$('[role=alert]').textContent=m
+ let title=a.title.value.trim(),start=a.start.value,end=a.end.value
+ if(!title)return err('Введи название.')
+ if(start>end)return err('Срок должен быть не раньше начала.')
+ if(p&&(start<p.start||end>p.end))return err('Выбери даты внутри срока родительской цели.')
+ if(kids(id).some(x=>id&&(x.start<start||x.end>end)))return err('Подцели выходят за выбранные даты.')
+ if(!branch&&!a.amount.disabled&&!a.amount.value)return err('Введи объём выполненного или 0.')
+ const type=branch?g.type:+a.kind.value,target=branch?g.target:type===4?100:type===0||type===5?1:+a.target.value
+ const amount=branch?total(g):type===0?Number(a.done.checked):type===5?0:+a.amount.value
+ if(type===3&&(!Number.isInteger(amount)||!Number.isInteger(target)))return err('Укажи целое число повторов.')
+ if(!branch&&type!==g.type&&g.log.length&&!confirm('При смене способа учёта история этой цели будет заменена текущим значением. Продолжить?'))return
+ let log=type===g.type?[...g.log]:[]
+ let delta=round(amount-(type===g.type?total(g):0))
+ if(delta>0)log.push({date:today(),amount:delta})
+ while(delta<0&&log.length){let last=log.at(-1),cut=Math.min(last.amount,-delta);last={...last,amount:round(last.amount-cut)};log.pop();if(last.amount)log.push(last);delta=round(delta+cut)}
+ const skill=p?'':a.skill.value.trim()||title
+ const item={id:id||Math.max(0,...db.map(x=>x.id))+1,parent:p?.id||0,title,skill,start,end,weight:+a.weight.value,type,target,log,color:p&&a.inherit.checked?'':a.color.value}
+ let next=db.slice()
+ if(!old&&p&&!kids(p.id).length&&p.log.length){
+ if(!confirm('Сохранить прежний прогресс отдельной подцелью «Первый этап» и перейти к расчёту по подцелям?'))return
+ next=next.map(x=>x===p?{...p,log:[],type:5,target:1}:x)
+ next.push({...p,id:item.id++,title:'Первый этап',skill:'',parent:p.id,weight:1,color:''})
+ }
+ if(p)closed.delete(p.id)
+ if(old)next=next.map(x=>x===old?item:x);else next.push(item)
+ if(!p)next=next.map(x=>!x.parent&&x.skill===skill?{...x,color:item.color}:x)
+ commit(next)
+ }
+ dlg.showModal()
+}
+function toggle(id){
+ let x=get(id)
+ commit(db.map(g=>g===x?{...g,log:total(g)?[]:[{date:today(),amount:1}]}:g))
+}
+function node(g,depth=0){
+ let sub=kids(g.id),v=score(g).fact,open=!closed.has(g.id),c=color(g)
+ return `<section style="--c:${c};margin-left:${Math.min(depth,5)*10}px"><div class=line>
+ ${sub.length?'<button aria-label="Развернуть или свернуть" onclick="closed.'+(open?'add':'delete')+'('+g.id+');render()">'+(open?'⌄':'›')+'</button>':g.type===0?'<button aria-label="Отметить" onclick="toggle('+g.id+')">'+(v?'☑':'◯')+'</button>':''}
+ <button class=name onclick="edit(${g.id})">${esc(g.title)}<small>до ${fmt(g.end)} · вес ${g.weight}</small></button>
+ <button onclick="edit(${g.id})">${pct(v)}</button></div>
+ <div class=bar><i style="width:${Math.min(100,v*100)}%"></i></div>
+ <div class=line><button onclick="edit(0,${g.id})">＋ Подцель</button><button onclick="edit(${g.id})">${sub.length?'Изменить':g.type===5?'Настроить':'Прогресс'}</button></div></section>`+(open?sub.map(x=>node(x,depth+1)).join(''):'')
+}
+function goals(){
+ return '<button class=primary onclick="edit()">＋ Добавить цель</button>'+(db.length?skills().map(s=>'<h3>'+esc(s)+' · '+pct(combine(group(s)).fact)+'</h3>'+group(s).map(g=>node(g)).join('')).join(''):'<p>Например, создай цель «Английский до C1», а затем добавь этапы B1 и B2.</p>')+'<p><small>Цели хранятся в этом браузере. Для переноса сохрани копию.</small></p><div class=line><button onclick="backup()">Скачать копию</button><button onclick="document.getElementById(\'file\').click()">Загрузить копию</button></div><button onclick="logout()">Выйти на этом устройстве</button><input hidden type=file id=file accept=".json" onchange="restore(this)">'
+}
+function backup(){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='small-hero-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+async function restore(input){
+ try{
+ const data=JSON.parse(await input.files[0].text()),seen=new Set([0])
+ if(!Array.isArray(data))throw Error()
+ for(const g of data){
+ if(!Number.isSafeInteger(g.id)||g.id<=0||seen.has(g.id)||!seen.has(g.parent)||typeof g.title!=='string'||typeof g.skill!=='string'||typeof g.color!=='string'||!/^#[a-f0-9]{6}$/i.test(g.color)&&!(g.parent&&g.color==='')||![g.start,g.end,...g.log.map(e=>e.date)].every(d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(dayNo(d)))||![g.weight,g.target,...g.log.map(e=>e.amount)].every(v=>Number.isFinite(v)&&v>0)||!Number.isInteger(g.type)||!types[g.type])throw Error()
+ seen.add(g.id)
+ }
+ if(!db.length||confirm('Заменить текущие цели данными из копии?'))commit(data)
+ }catch{alert('Не удалось прочитать копию Small Hero.')}
+}
+function upcoming(){
+ let list=db.filter(g=>!kids(g.id).length&&score(g).fact<1).sort((a,b)=>a.end.localeCompare(b.end))
+ let last=''
+ const switcher=tabs(['Список','Календарь'],cal,'cal')
+ if(cal&&list.length){
+ return switcher+[...new Set(list.map(g=>g.end.slice(0,7)))].map(m=>{
+ const first=new Date(m+'-01T12:00'),count=new Date(first.getFullYear(),first.getMonth()+1,0).getDate()
+ const events=list.filter(g=>g.end.startsWith(m))
+ return '<h3>'+first.toLocaleDateString('ru',{month:'long',year:'numeric'})+'</h3><article><div class=grid>'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>'<small>'+x+'</small>').join('')+'<i></i>'.repeat((first.getDay()+6)%7)+Array.from({length:count},(_,i)=>{
+ const d=m+'-'+String(i+1).padStart(2,'0'),active=events.some(g=>g.end===d)
+ return '<button '+(active?'style="color:var(--m);background:#81f3c726" onclick="day=day===&quot;'+d+'&quot;?0:&quot;'+d+'&quot;;render()"':'disabled style="color:#9096a4"')+'>'+(i+1)+'</button>'
+ }).join('')+'</div></article>'+events.filter(g=>g.end===day).map(g=>node(g)).join('')
+ }).join('')
+ }
+ return switcher+(list.map(g=>{
+ const m=g.end.slice(0,7),heading=m===last?'':'<h3>'+new Date(g.end+'T12:00').toLocaleDateString('ru',{month:'long',year:'numeric'})+'</h3>'
+ last=m;return heading+node(g)
+ }).join('')||'<p>Нет незавершённых целей</p><button class=primary onclick="edit()">＋ Добавить цель</button>')
+}
+function birthday(){
+ dlg.innerHTML='<form><h2>Возраст на графике</h2><label>Дата рождения<input type=date required max="'+today()+'" value="'+birth+'"></label><p>Дата сохраняется в этом браузере.</p><button class=primary>Сохранить</button><button type=button onclick="dlg.close()">Отмена</button></form>'
+ $('form').onsubmit=e=>{e.preventDefault();birth=$('dialog input').value;try{localStorage.setItem(key+'.birth',birth)}catch{}dlg.close();render()}
+ dlg.showModal()
+}
+let birth=''
+try{birth=localStorage.getItem(key+'.birth')||''}catch{}
+function age(){
+ const d=new Date(),b=new Date(birth+'T00:00')
+ let year=d.getFullYear(),ann=y=>new Date(y,b.getMonth(),b.getDate())
+ if(ann(year)>d)year--
+ return (year-b.getFullYear()+(d-ann(year))/(ann(year+1)-ann(year))).toFixed(2).replace('.',',')
+}
+function dashboard(){
+ const names=skills(),N=names.length
+ if(!N){$('main').innerHTML+='<article><h2>Твои навыки</h2><p>Добавь первую цель, чтобы увидеть её на графике.</p><button class=primary onclick="page=2;render();edit()">＋ Создать цель</button></article>';return}
+ focusId=Math.min(focusId,N-1)
+ const span=range(),colors=names.map(n=>group(n)[0].color),data=names.map(n=>combine(group(n),span))
+ const plans=data.map(x=>x.plan?100*x.elapsed/x.plan:0),v=data.map(x=>x.plan?100*x.fact/x.plan:0)
+ const diff=round(v[focusId]-plans[focusId])
+ const summary=combine(roots(),span)
+ const leaves=db.filter(g=>!kids(g.id).length)
+ const counts={}
+ for(const g of leaves)for(const e of g.log)counts[e.date]=(counts[e.date]||0)+1
+ const heat=Array.from({length:140},(_,i)=>{let d=new Date();d.setDate(d.getDate()-139+i);const s=iso(d),n=counts[s]||0;return '<i title="'+fmt(s)+' · '+n+'" style="opacity:'+Math.min(1,.09+n*.32)+'"></i>'}).join('')
+ $('main').innerHTML+=tabs(['Всё','5 лет','Год','Сезон','Месяц','Неделя'],period,'period')+'<p class=center>'+(period?fmt(span[0])+' — '+fmt(span[1]):'За всё время')+'</p><canvas width=900 height=900></canvas><p class=center>━━ Факт　　 ┄┄ План на сегодня</p><article>'+names.map((s,i)=>`<button class=row onclick="focusId=${i};render()"><span style="color:${colors[i]}">${i===focusId?'● ':'○ '}${esc(s)}</span><strong>${data[i].plan?pct(v[i]/100):'Нет плана'}</strong></button>${i===focusId&&data[i].plan?'<small>План '+pct(plans[i]/100)+' · '+(diff<0?'Отставание ':diff>0?'Опережение ':'По плану ')+Math.abs(diff)+' п. п.</small>':''}`).join('')+'</article><button class=primary onclick="page=2;render()">Мои цели</button><button onclick="birthday()">Возраст на графике</button><h3>Активность · 20 недель</h3><div class=heat>'+heat+'</div>'
+let c=$('canvas'),g=c.getContext('2d'),u=Math.PI*2/N
+g.translate(450,450);g.scale(2,2)
+function arc(r,a,b,col,w,d=[]){g.beginPath();g.arc(0,0,r,a,b);g.strokeStyle=col;g.lineWidth=w;g.setLineDash(d);g.stroke()}
+function txt(s,x,y,col,size){g.fillStyle=col;g.font='600 '+size+'px Arial';g.textAlign='center';g.fillText(s,x,y)}
+colors.forEach((col,i)=>{
+let z=i*u-Math.PI/2,a=z-u/2+Math.min(.024,u*.04),b=z+u/2-Math.min(.024,u*.04),r=71+Math.min(100,v[i]),x=Math.cos(z)*198,y=Math.sin(z)*198
+arc(121,a,b,col+'16',100)
+for(let j=71;j<=171;j+=25)arc(j,a,b,col+'30',1)
+let grad=g.createRadialGradient(0,0,71,0,0,171);grad.addColorStop(0,col+'36');grad.addColorStop(1,col+'e8')
+if(r>71){arc((71+r)/2,a,b,grad,r-71);arc(r,a,b,col,3)}if(data[i].plan)arc(71+plans[i],a,b,'#ffffffcb',1.6,[4,4]);arc(176,a,b,col+'77',4,[1,4])
+if(v[i]>100)arc(176,a,a+(b-a)*Math.min(1,(v[i]-100)/100),col,4)
+if(N<=22){
+g.save();g.translate(x,y);arc(23,0,7,col,i==focusId?2:1);if(i==focusId){g.fillStyle=col;g.fill()}
+let ink=i==focusId?'#111521':col
+txt(Array.from(names[i])[0].toUpperCase(),0,-2,ink,16);txt(data[i].plan?Math.round(v[i])+'%':'—',0,14,ink,11);g.restore()
+}
+})
+arc(64,0,7,'#ffffff22',1);txt(birth?age():summary.plan?pct(summary.fact/summary.plan):'—',0,6,'white',26);txt(birth?'возраст':'всего',0,27,'#a4adbf',14)
+c.onclick=e=>{let rect=c.getBoundingClientRect(),x=e.clientX-rect.left-rect.width/2,y=e.clientY-rect.top-rect.height/2;if(Math.hypot(x,y)>rect.width*.15){focusId=(Math.round((Math.atan2(y,x)+Math.PI/2)/u)+N)%N;render()}else birthday()}
+}
+const games=[[2,'I’ve lived here ___ 2021.',['for','since','during'],1,'Since указывает на момент начала. Для длительности подходит for.'],[1,'Белые ходят. Как поставить мат?',['Фg7','Фf7','Фg5'],0,'Ферзь на g7 защищён королём f6 и перекрывает все выходы.'],[3,'Что вернёт [1, 2, 3].slice(1)?',['[1]','[1, 2]','[2, 3]'],2,'В JavaScript slice берёт элементы с указанного индекса до конца массива.']]
+function feed(){return '<div class=feed tabindex="0">'+games.map(([id,q,opts,k,why],i)=>'<article style="--t:'+colors[id]+'32"><div class=quiz><b style="color:'+colors[id]+'">'+names[id]+' · '+(i+1)+'/3</b><h2>'+q+'</h2>'+(i==1?'<div style="display:grid;grid-template-columns:repeat(8,1fr);max-width:min(260px,33vh);margin:auto">'+Array.from({length:64},(_,j)=>'<div style="background:'+((j+Math.floor(j/8))%2?'#938675':'#f5e9d4')+';color:black;text-align:center;aspect-ratio:1;font-size:min(22px,3.4vh)">'+({7:'♚',22:'♕',21:'♔'}[j]||'')+'</div>').join('')+'</div>':'')+opts.map((o,j)=>'<button onclick="answer(this,'+i+','+j+')">'+o+'</button>').join('')+'<p aria-live="polite"></p></div><div class=hint>'+(i===games.length-1?'↓ К предыдущей игре':'↑ Смахни вверх')+'</div></article>').join('')+'</div><button class=exit aria-label="Закрыть игры" onclick="page=previous;render()">×</button>'}
+function answer(el,i,j){let ok=games[i][3]==j;el.style.background=ok?'#23855c':'#9d4550';el.parentNode.querySelector('p').textContent=ok?'Верно! '+games[i][4]:'Попробуй ещё раз'}
+let previous=1
+document.addEventListener('keydown',e=>{if(page===3&&e.key==='Escape')$('.exit').click()})
+function render(){
+if(page!==3)previous=page
+document.body.classList.toggle('play',page===3)
+
+$('nav').innerHTML=labels.map((l,i)=>'<button class="'+(i==page?'on':'')+'" onclick="page='+i+';render();scrollTo(0,0)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[i]+'"/></svg>'+l+'</button>').join('')
+$('main').innerHTML='<h1>'+['Ближайшие','Развитие','Мои цели','Мини-игры'][page]+'</h1>'
+if(page==1)return dashboard()
+$('main').innerHTML+=page==0?upcoming():page==3?feed():goals()
+}
+render()
+</script></html>
