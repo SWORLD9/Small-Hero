@@ -1,0 +1,6 @@
+.dev.vars*
+.env*
+node_modules/
+.wrangler/
+.configured
+small-hero-*.json
