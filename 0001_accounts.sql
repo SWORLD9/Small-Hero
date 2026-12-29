@@ -1,0 +1,3 @@
+CREATE TABLE IF NOT EXISTS hero_google (subject TEXT PRIMARY KEY NOT NULL, owner TEXT NOT NULL UNIQUE);
+CREATE TABLE IF NOT EXISTS hero_sessions (token TEXT PRIMARY KEY NOT NULL, owner TEXT NOT NULL, expires INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS hero_expiry ON hero_sessions(expires);

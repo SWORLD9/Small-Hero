@@ -1,0 +1,36 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#080a10">
+<link rel="apple-touch-icon" href="/icon.png"><link rel="manifest" href="/manifest.webmanifest"><title>Small Hero</title>
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at top,#102324,transparent 420px),#080a10;color:white;max-width:430px;padding:24px;margin:8vh auto;font:16px/1.45 -apple-system,Arial;color-scheme:dark}
+img{border-radius:20px}h1{letter-spacing:-1px;margin:14px 0}button,input,output{font:inherit;display:block;width:100%;padding:14px;border-radius:16px;border:1px solid #ffffff20;background:#ffffff0d;color:white;margin:10px 0;cursor:pointer}
+button{font-weight:600}button.primary{background:#91f2cc;color:#082216}p,label{color:#b9c3d0}output{overflow-wrap:anywhere;user-select:all;font-family:monospace}#error{color:#ff9999}button:disabled{opacity:.5}
+</style>
+<img width=70 src="/icon.png" alt=""><h1>Small Hero</h1>
+<section id="enter"><p>Твои цели и прогресс на всех устройствах</p>
+<!--google-->
+<form><label>Личный ключ или пароль владельца<input type=password name=password required autocomplete=current-password maxlength=512></label><button class=primary>Войти</button></form>
+<button id="newAccount">Создать аккаунт</button></section>
+<section id="signup" hidden><h2>Сохрани личный ключ</h2><output></output>
+<p>Ключ нужен для входа на другом устройстве. Сохрани его в менеджере паролей. Без ключа или привязанного Google восстановить доступ не получится.</p>
+<button id="copy">Скопировать ключ</button><button id="accept" class=primary>Ключ сохранён · Продолжить</button><button onclick="location.reload()">Отмена</button></section>
+<p id="error" role=alert></p>
+<script>
+const el=id=>document.getElementById(id)
+let code=''
+async function submit(path,password){
+ el('error').textContent=''
+ try{
+ const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password})})
+ if(r.ok)location.replace('/')
+ else el('error').textContent=r.status===401?'Проверь ключ или пароль.':'Не удалось войти. Попробуй ещё раз.'
+ }catch{el('error').textContent='Проверь подключение к интернету.'}
+}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();submit('/login',e.target.password.value)}
+el('newAccount').onclick=()=>{
+ code='SH-'+Array.from(crypto.getRandomValues(new Uint8Array(20)),x=>x.toString(16).padStart(2,'0')).join('')
+ el('enter').hidden=true;el('signup').hidden=false;document.querySelector('output').textContent=code
+}
+el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(code);el('copy').textContent='Скопировано'}catch{el('copy').textContent='Выдели ключ и скопируй вручную'}}
+el('accept').onclick=()=>submit('/register',code)
+</script></html>

@@ -24,7 +24,7 @@ section .name{flex:1;text-align:left;color:white;font-size:16px;font-weight:600;
 section .line:first-child button:not(.name){color:var(--c);font-size:16px}
 h3,.name,.row span,small{overflow-wrap:anywhere}
 </style>
-<header>✧ SMALL HERO <small></small></header><main></main><nav></nav><dialog></dialog>
+<header><button onclick="profile()">Мой аккаунт</button> <small></small></header><main></main><nav></nav><dialog></dialog>
 <script>
 const $=s=>document.querySelector(s),names=['Спорт','Шахматы','Английский','Код','Здоровье'],colors=['#81f3c7','#ffcf79','#78bdff','#bd9aff','#ff909d'],icons=['↗','♞','Aa','〈〉','♡'],labels=['Ближайшие','Развитие','Цели','Игры'],paths=['M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M7 15h3','M12 3a9 9 0 1 0 9 9H12zM15 2v7h7Q21 3 15 2','M4 6l2 2 4-5M4 16l2 2 4-5M13 6h8M13 16h8','M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2Z']
 let page=1,period=0,focusId=0,cal=0,day=0
@@ -159,17 +159,18 @@ function goals(){
  return '<button class=primary onclick="edit()">＋ Добавить цель</button>'+(db.length?skills().map(s=>'<h3>'+esc(s)+' · '+pct(combine(group(s)).fact)+'</h3>'+group(s).map(g=>node(g)).join('')).join(''):'<p>Например, создай цель «Английский до C1», а затем добавь этапы B1 и B2.</p>')+'<p><small>Цели хранятся в этом браузере. Для переноса сохрани копию.</small></p><div class=line><button onclick="backup()">Скачать копию</button><button onclick="document.getElementById(\'file\').click()">Загрузить копию</button></div><button onclick="logout()">Выйти на этом устройстве</button><input hidden type=file id=file accept=".json" onchange="restore(this)">'
 }
 function backup(){
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='small-hero-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,goals:db,birth})],{type:'application/json'}));a.download='small-hero-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
 async function restore(input){
  try{
- const data=JSON.parse(await input.files[0].text()),seen=new Set([0])
+ const file=JSON.parse(await input.files[0].text()),data=Array.isArray(file)?file:file.goals,seen=new Set([0])
+ if(!Array.isArray(file)&&!(file.birth===''||typeof file.birth==='string'&&/^\d{4}-\d\d-\d\d$/.test(file.birth)))throw Error()
  if(!Array.isArray(data))throw Error()
  for(const g of data){
  if(!Number.isSafeInteger(g.id)||g.id<=0||seen.has(g.id)||!seen.has(g.parent)||typeof g.title!=='string'||typeof g.skill!=='string'||typeof g.color!=='string'||!/^#[a-f0-9]{6}$/i.test(g.color)&&!(g.parent&&g.color==='')||![g.start,g.end,...g.log.map(e=>e.date)].every(d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(dayNo(d)))||![g.weight,g.target,...g.log.map(e=>e.amount)].every(v=>Number.isFinite(v)&&v>0)||!Number.isInteger(g.type)||!types[g.type])throw Error()
  seen.add(g.id)
  }
- if(!db.length||confirm('Заменить текущие цели данными из копии?'))commit(data)
+ if(confirm('Заменить данные этого аккаунта данными из копии?'))commit(data,Array.isArray(file)?birth:file.birth)
  }catch{alert('Не удалось прочитать копию Small Hero.')}
 }
 function upcoming(){

@@ -1,4 +1,4 @@
-let revision=-1, posting=false, reading=false
+let account='',revision=-1, posting=false, reading=false
 const notice=t=>storeNotice.textContent=t
 async function api(options={}){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000)
@@ -15,6 +15,8 @@ async function refresh(){
  reading=true
  try{
  const state=await api()
+ if(account&&account!==state.account){location.reload();return}
+ account=state.account
  if(posting||dlg.open||page===3||state.revision<revision)return
  if(state.revision!==revision){
  db=state.goals;birth=state.birth;revision=state.revision
@@ -32,7 +34,7 @@ async function commit(next,dob=birth){
  const form=$('dialog form')
  if(form)form.inert=true
  try{
- const state=await api({method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision,goals:next,birth:dob})})
+ const state=await api({method:'PUT',headers:{'X-Account':account,'Content-Type':'application/json'},body:JSON.stringify({revision,goals:next,birth:dob})})
  revision=state.revision;db=next;birth=dob;dlg.close();render();notice('В облаке')
  }catch(e){
  notice('Не сохранено')
@@ -47,4 +49,16 @@ document.addEventListener('visibilitychange',refresh)
 window.addEventListener('pageshow',refresh)
 window.addEventListener('online',refresh)
 setInterval(refresh,15000)
+async function profile(){
+ const res=await fetch('/api/profile',{cache:'no-store'})
+ if(!res.ok)return location.reload()
+ const p=await res.json()
+ dlg.innerHTML='<h2>Мой аккаунт</h2><p>'+(p.personal?'Владелец':account.startsWith('key:')?'Личный ключ':'Вход через Google')+' · '+esc(account.slice(-6))+'</p>'+(p.linked?'<p>Google подключён</p>':p.google?'<button class=primary id=link>Подключить Google</button>':'')+'<button onclick="backup()">Скачать данные</button><br><button onclick="logout()">Выйти на этом устройстве</button><br><button onclick="dlg.close()">Закрыть</button>'
+ dlg.showModal()
+ if($('#link'))$('#link').onclick=async()=>{
+ const r=await fetch('/auth/google/link',{method:'POST',headers:{'X-Account':account,'Content-Type':'application/json'},body:'{}'})
+ if(r.ok)location.assign((await r.json()).url);else alert('Обнови страницу и повтори вход.')
+ }
+}
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 async function logout(){if(posting)return;const r=await fetch('/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(r.ok)location.replace('/')}

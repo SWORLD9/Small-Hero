@@ -6,7 +6,7 @@ const db=new DatabaseSync(':memory:')
 
 const DB={prepare(sql){const q=db.prepare(sql);return {run:()=>q.run(),bind(...args){return {first:()=>q.get(...args),run:()=>({meta:q.run(...args)})}}}}}
 const password=crypto.randomUUID()
-const send=(cookie='',data,path='/api/state')=>worker.fetch(new Request('https://example.com'+path,{method:data?(path==='/api/state'?'PUT':'POST'):'GET',headers:{cookie,origin:'https://example.com','content-type':'application/json'},body:data?JSON.stringify(data):undefined}),{DB,HERO_PASSWORD:password})
+const send=(cookie='',data,path='/api/state')=>worker.fetch(new Request('https://example.com'+path,{method:data?(path==='/api/state'?'PUT':'POST'):'GET',headers:{cookie,'X-Account':'personal',origin:'https://example.com','content-type':'application/json'},body:data?JSON.stringify(data):undefined}),{DB,HERO_PASSWORD:password})
 assert.equal((await send()).status,401)
 assert.equal((await send('',{password:'bad'},'/login')).status,401)
 const login=async()=> (await send('',{password},'/login')).headers.get('set-cookie').split(';')[0]
@@ -19,7 +19,7 @@ const goals=[{id:1,parent:0,title:'Проверка',skill:'Тест',type:1,col
 const state={revision:0,goals,birth:''}
 assert.equal((await send(a,state)).status,200)
 assert.equal((await send(a,state)).status,409)
-assert.deepEqual(await (await send(a)).json(),{...state,revision:1})
+assert.deepEqual(await (await send(a)).json(),{...state,revision:1,account:"personal"})
 assert.equal((await (await send(b)).json()).goals.length,1)
 assert.equal((await send(a,{...state,revision:1})).status,200)
 assert.equal((await send(a,{...state,revision:1})).status,409)
@@ -32,3 +32,42 @@ for(const secret of [undefined,'short']){
  assert.equal(setup.status,503)
  assert.match(await setup.text(),/HERO_PASSWORD/)
 }
+const opts={DB,HERO_PASSWORD:password,GOOGLE_CLIENT_ID:'client',GOOGLE_CLIENT_SECRET:'secret'}
+const cookie=r=>r.headers.get('set-cookie').split(';')[0]
+const call=(path,cookie='',data,account='',env=opts,origin='https://example.com')=>worker.fetch(new Request(origin+path,{method:data?(path==='/api/state'?'PUT':'POST'):'GET',headers:{cookie,origin,'X-Account':account,'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined}),env)
+assert.equal((await send(a)).status,401)
+const code='SH-'+'a'.repeat(40)
+const guest=cookie(await call('/register','',{password:code}))
+const initial=await (await call('/api/state',guest)).json()
+assert.equal(initial.goals.length,0)
+assert.equal((await call('/api/state',guest,{...state,revision:1},'personal')).status,409)
+assert.equal((await call('/api/state',guest,{...state,revision:1,goals:[],birth:'1992-05-06'},initial.account)).status,200)
+assert.equal((await (await call('/api/state',b)).json()).birth,'')
+const again=cookie(await call('/login','',{password:code}))
+assert.equal((await (await call('/api/state',again)).json()).birth,'1992-05-06')
+const start=await call('/auth/google/link',b,{},'personal')
+const param=new URL((await start.json()).url).searchParams
+const cb='/auth/google/callback?code=test&state='+param.get('state')
+assert.equal((await call(cb,b)).status,400)
+globalThis.fetch=async url=>Response.json(url.endsWith('/token')?{access_token:'test'}:{sub:'google1'})
+const linked=cookie(await call(cb,b+'; '+cookie(start)))
+assert.equal((await (await call('/api/state',linked)).json()).account,'personal')
+const conflict=await call('/auth/google/link',guest,{},initial.account)
+assert.equal((await call('/auth/google/callback?code=test&state='+new URL((await conflict.json()).url).searchParams.get('state'),guest+'; '+cookie(conflict))).status,400)
+const old=db.prepare("SELECT * FROM hero_state WHERE owner='personal'").get()
+assert.equal(old.revision,2)
+const moved=new DatabaseSync(':memory:')
+moved.exec(readFileSync('0000_hero.sql','utf8'))
+moved.exec(readFileSync('0001_accounts.sql','utf8'))
+for(const table of ['hero_google','hero_state']){
+ for(const row of db.prepare('SELECT * FROM '+table).all()){
+  const vals=Object.values(row)
+  moved.prepare('INSERT INTO '+table+' VALUES('+vals.map(()=>'?').join(',')+')').run(...vals)
+ }
+}
+const hosted=(path,session='',body)=>call(path,session,body,'',{...opts,DB:{prepare(sql){const q=moved.prepare(sql);return {run:()=>q.run(),bind(...args){return {first:()=>q.get(...args),run:()=>({meta:q.run(...args)})}}}}}},'https://new.example.com')
+const oauth=await hosted('/auth/google')
+const next=cookie(await hosted('/auth/google/callback?code=test&state='+new URL(oauth.headers.get('location')).searchParams.get('state'),cookie(oauth)))
+assert.deepEqual((await (await hosted('/api/state',next)).json()).goals,goals)
+assert.equal((await (await hosted('/api/state',cookie(await hosted('/login','',{password:code})))).json()).birth,'1992-05-06')
+console.log('isolation, Google mock and host transfer ok')
