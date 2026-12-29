@@ -15,7 +15,8 @@ function showDateForm(){
 }
 function edit(id=0,parent=0){
  const old=get(id),p=get(old?old.parent:parent),branch=old&&kids(id).length
- const g=old?{...old,type:goalType(old.type)}:{title:'',skill:'',start:p?p.start:today(),end:p?p.end:'',weight:1,type:0,target:1,log:[],color:p?'':colors[skills().length%5]}
+ const sumBranch=branch&&additive(old,kids(id))
+ const g=old?{...old,type:goalType(old.type)}:{title:'',skill:'',start:p?p.start:today(),end:p?p.end:'',weight:1,type:p&&numeric(p)?goalType(p.type):0,target:1,log:[],color:p?'':colors[skills().length%5]}
  const field=(label,html)=>'<label>'+label+html+'</label>'
  dlg.innerHTML=`<form><div class="line"><h2>${old?'Изменить цель':p?'Новая подцель':'Новая цель'}</h2><button type=button onclick="dlg.close()" aria-label="Закрыть">✕</button></div>
  ${p?'<small>Внутри «'+esc(p.title)+'»</small>':''}
@@ -25,12 +26,13 @@ function edit(id=0,parent=0){
  <div class=pair>${field('Цвет','<input name=color type=color value="'+(p&&!g.color?color(p):g.color)+'">')}${field('Вес','<input type=number name=weight min=0.01 max=1000000 step=0.01 required value="'+g.weight+'">')}</div>
  <small>${p?'':'У целей одного навыка общий цвет. '}Вес 2 даёт вдвое больший вклад, чем вес 1.</small>
  ${p?'<label><input type=checkbox name=inherit '+(!g.color?'checked':'')+'> Цвет родительской цели</label>':''}
- ${branch?'<p>Прогресс рассчитывается по подцелям.</p>':field('Как считать прогресс','<select name=kind>'+types.map((v,i)=>v&&'<option value="'+i+'" '+(g.type===i?'selected':'')+'>'+v+'</option>').join('')+'</select>')+
- '<div id=metric>'+field('План за весь срок','<input type=number name=target step=0.01 min=0.01 max=1000000000000 value="'+g.target+'">')+'</div><div id=current>'+field('Уже выполнено','<input type=number name=amount step=0.01 min=0 max=1000000000000 value="'+total(g)+'">')+'</div><label id=check><input type=checkbox name=done '+(total(g)?'checked':'')+'> Выполнено</label>'}
+ ${branch&&!sumBranch?'<p>Прогресс рассчитывается по весам подцелей.</p>':(sumBranch?'<p>К выполненному по этой цели прибавляются результаты подцелей в тех же единицах.</p>':field('Как считать прогресс','<select name=kind>'+types.map((v,i)=>v&&'<option value="'+i+'" '+(g.type===i?'selected':'')+'>'+v+'</option>').join('')+'</select>'))+
+ '<div id=metric>'+field('План за весь срок','<input type=number name=target step=0.01 min=0.01 max=1000000000000 value="'+g.target+'">')+'</div><div id=current>'+field(sumBranch?'Выполнено без учёта подцелей':'Уже выполнено','<input type=number name=amount step=0.01 min=0 max=1000000000000 value="'+total(g)+'">')+'</div><label id=check><input type=checkbox name=done '+(total(g)?'checked':'')+'> Выполнено</label>'}
  <p role=alert></p><button class=primary>Сохранить</button>${old?'<button type=button class=danger>Удалить цель</button>':''}</form>`
  const f=$('form'),a=f.elements
  if(!p)a.skill.onchange=()=>{const existing=group(a.skill.value.trim())[0];if(existing)a.color.value=existing.color}
  if(p)a.color.oninput=()=>a.inherit.checked=false
+ if(sumBranch){$('#check').hidden=true;a.target.required=true}
  if(!branch){
  function sync(){
  let t=+a.kind.value
@@ -54,9 +56,9 @@ function edit(id=0,parent=0){
  if(start>end)return err('Срок должен быть не раньше начала.')
  if(p&&(start<p.start||end>p.end))return err('Выбери даты внутри срока родительской цели.')
  if(kids(id).some(x=>id&&(x.start<start||x.end>end)))return err('Подцели выходят за выбранные даты.')
- if(!branch&&!a.amount.disabled&&!a.amount.value)return err('Введи объём выполненного или 0.')
- const type=branch?g.type:+a.kind.value,target=branch?g.target:type===4?100:type===0||type===5?1:+a.target.value
- const amount=branch?total(g):type===0?Number(a.done.checked):type===5?0:+a.amount.value
+ if((!branch||sumBranch)&&!a.amount.disabled&&!a.amount.value)return err('Введи объём выполненного или 0.')
+ const type=branch?g.type:+a.kind.value,target=branch&&!sumBranch?g.target:type===4?100:type===0||type===5?1:+a.target.value
+ const amount=branch&&!sumBranch?total(g):type===0?Number(a.done.checked):type===5?0:+a.amount.value
  if(type===3&&(!Number.isInteger(amount)||!Number.isInteger(target)))return err('Укажи целое число повторов.')
  if(!branch&&type!==g.type&&g.log.length&&!confirm('При смене способа учёта история этой цели будет заменена текущим значением. Продолжить?'))return
  let log=type===g.type?[...g.log]:[]
@@ -66,10 +68,12 @@ function edit(id=0,parent=0){
  const skill=p?'':a.skill.value.trim()||title
  const item={id:id||Math.max(0,...db.map(x=>x.id))+1,parent:p?.id||0,title,skill,start,end,weight:+a.weight.value,type,target,log,color:p&&a.inherit.checked?'':a.color.value}
  let next=db.slice()
- if(!old&&p&&!kids(p.id).length&&p.log.length){
+ if(p&&p.log.length&&!additive(p,[item])){
  if(!confirm('Сохранить прежний прогресс отдельной подцелью «Первый этап» и перейти к расчёту по подцелям?'))return
  next=next.map(x=>x===p?{...p,log:[],type:5,target:1}:x)
- next.push({...p,id:item.id++,title:'Первый этап',skill:'',parent:p.id,weight:1,color:''})
+ const stageId=Math.max(...db.map(x=>x.id))+1
+ if(!old)item.id=stageId+1
+ next.push({...p,id:stageId,title:'Первый этап',skill:'',parent:p.id,weight:1,color:''})
  }
  if(p)closed.delete(p.id)
  if(old)next=next.map(x=>x===old?item:x);else next.push(item)

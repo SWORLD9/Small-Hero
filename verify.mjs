@@ -137,3 +137,34 @@ assert.equal(partial.cloud.requests,97000)
 assert.equal(partial.cloud.d1Error,'access')
 assert.equal(partial.users.length,1)
 console.log('delete and partial analytics ok')
+
+// Client calendar and deadline selection, using local dates on both sides of New Year.
+import {runInNewContext} from 'node:vm'
+const progress=runInNewContext(readFileSync('client/progress.js','utf8')+`
+ ;({rangeFor:(i,date)=>{period=i;return range(new Date(date+'T12:00'))},
+ set:items=>{db=items},dueGoals,combine,score})
+`,{period:0,db:[]})
+const {rangeFor,dueGoals,combine,score}=progress
+const year26=rangeFor(1,'2026-06-17'),week=rangeFor(4,'2026-06-17')
+assert.equal(year26.join(),'2026-01-01,2026-12-31')
+assert.equal(rangeFor(1,'2027-01-01').join(),'2027-01-01,2027-12-31')
+assert.equal(rangeFor(2,'2028-01-01').join(),'2027-12-01,2028-02-29')
+assert.equal(rangeFor(3,'2028-02-13').join(),'2028-02-01,2028-02-29')
+assert.equal(week.join(),'2026-06-15,2026-06-21')
+const words={id:1,parent:0,start:'2026-01-01',end:'2026-12-31',type:1,target:100,log:[],weight:1}
+const ten={...words,id:2,parent:1,end:week[1],target:10,log:[{date:'2026-06-01',amount:10}]}
+const sport={...words,id:3,end:'2028-12-01',target:90}
+const mainGoals=[words,sport]
+progress.set([...mainGoals,ten])
+assert.equal(combine(dueGoals(mainGoals,week)).fact,1)
+assert.equal(combine(dueGoals(mainGoals,year26)).fact,.1)
+assert.equal(dueGoals(mainGoals,rangeFor(1,'2027-12-31')).length,0)
+assert.equal(dueGoals(mainGoals,rangeFor(1,'2028-01-01'))[0],sport)
+assert.equal(dueGoals(mainGoals,rangeFor(0,'2026-06-17')).length,2)
+const nested={...ten,id:4,parent:2,end:week[0],target:5,log:[{date:week[0],amount:5}]}
+progress.set([...mainGoals,ten,nested])
+assert.equal(combine(dueGoals(mainGoals,week)).fact,1.5)
+assert.equal(score(words).fact,.15)
+progress.set([{...words,type:5},ten,{...ten,id:5,weight:3,log:[],end:'2026-10-01'}])
+assert.equal(score({...words,type:5}).fact,.25)
+console.log('calendar, deadlines, nested quantities and weights ok')
