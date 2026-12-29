@@ -197,3 +197,18 @@ assert.equal((await send(testSession,{...snapshot,goals:[task]})).status,200)
 assert.deepEqual((await (await send(await login())).json()).goals,[task])
 assert.equal((await send(testSession,{...snapshot,goals:[{...task,repeat:{...recipe,step:0}}]})).status,400)
 console.log('series persist across sessions and invalid rules are rejected')
+
+const chartSectors=runInNewContext(readFileSync('client/dashboard.js','utf8')+';chartSectors')
+for(const weights of [[1],[2,1],[5,3,2],[.01,1000000,.01,1],[1,1,1,1]]){
+ const {sectors,hit,badges}=chartSectors(weights.map(weight=>({list:[{weight}]})),0)
+ assert.ok(badges.includes(0))
+ sectors.forEach(({start,end},i)=>{
+  assert.ok(Math.abs((end-start)/(2*Math.PI)-weights[i]/weights.reduce((a,b)=>a+b))<1e-12)
+  for(const f of [.01,.5,.99]){
+   const t=start+f*(end-start)
+   assert.equal(hit(125*Math.cos(t),125*Math.sin(t)),i)
+  }
+ })
+}
+assert.equal(chartSectors([{list:[{weight:1},{weight:2}]},{list:[{weight:3}]}],1).sectors[0].share,.5)
+console.log('weighted chart angles, grouped goals and hit testing ok')
