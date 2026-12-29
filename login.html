@@ -14,7 +14,7 @@ button{font-weight:600}button.primary{background:#91f2cc;color:#082216}p,label{c
 <section id="signup" hidden><h2>Сохрани личный ключ</h2><output></output>
 <p>Ключ нужен для входа на другом устройстве. Сохрани его в менеджере паролей. Без ключа или привязанного Google восстановить доступ не получится.</p>
 <button id="copy">Скопировать ключ</button><button id="accept" class=primary>Ключ сохранён · Продолжить</button><button onclick="location.reload()">Отмена</button></section>
-<p id="error" role=alert></p>
+<small style="color:#abbaca">Владелец видит статистику активности и подтверждённую почту Google. Содержание целей в админке скрыто.</small><p id="error" role=alert></p>
 <script>
 const el=id=>document.getElementById(id)
 let code=''

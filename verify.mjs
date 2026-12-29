@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import worker from './worker/index.js'
 const db=new DatabaseSync(':memory:')
 
-const DB={prepare(sql){const q=db.prepare(sql);return {run:()=>q.run(),bind(...args){return {first:()=>q.get(...args),run:()=>({meta:q.run(...args)})}}}}}
+const DB={prepare(sql){const q=db.prepare(sql);return {run:()=>q.run(),bind(...args){return { all:()=>({results:q.all(...args),meta:{size_after:45056}}),first:()=>q.get(...args),run:()=>({meta:q.run(...args)})}}}}}
 const password=crypto.randomUUID()
 const send=(cookie='',data,path='/api/state')=>worker.fetch(new Request('https://example.com'+path,{method:data?(path==='/api/state'?'PUT':'POST'):'GET',headers:{cookie,'X-Account':'personal',origin:'https://example.com','content-type':'application/json'},body:data?JSON.stringify(data):undefined}),{DB,HERO_PASSWORD:password})
 assert.equal((await send()).status,401)
@@ -65,9 +65,31 @@ for(const table of ['hero_google','hero_state']){
   moved.prepare('INSERT INTO '+table+' VALUES('+vals.map(()=>'?').join(',')+')').run(...vals)
  }
 }
-const hosted=(path,session='',body)=>call(path,session,body,'',{...opts,DB:{prepare(sql){const q=moved.prepare(sql);return {run:()=>q.run(),bind(...args){return {first:()=>q.get(...args),run:()=>({meta:q.run(...args)})}}}}}},'https://new.example.com')
+const hosted=(path,session='',body)=>call(path,session,body,'',{...opts,DB:{prepare(sql){const q=moved.prepare(sql);return {run:()=>q.run(),bind(...args){return { all:()=>({results:q.all(...args),meta:{size_after:45056}}),first:()=>q.get(...args),run:()=>({meta:q.run(...args)})}}}}}},'https://new.example.com')
 const oauth=await hosted('/auth/google')
 const next=cookie(await hosted('/auth/google/callback?code=test&state='+new URL(oauth.headers.get('location')).searchParams.get('state'),cookie(oauth)))
 assert.deepEqual((await (await hosted('/api/state',next)).json()).goals,goals)
 assert.equal((await (await hosted('/api/state',cookie(await hosted('/login','',{password:code})))).json()).birth,'1992-05-06')
 console.log('isolation, Google mock and host transfer ok')
+assert.equal((await call('/api/admin')).status,403)
+assert.equal((await call('/admin',guest)).status,403)
+assert.equal((await call('/api/admin',guest)).status,403)
+assert.equal((await call('/api/game',guest,{},initial.account)).status,200)
+const panel=await (await call('/admin',linked)).text()
+new Function(panel.split('<script>')[1].split('</script>')[0])
+const stats=await (await call('/api/admin',linked)).json()
+assert.equal(stats.totals.total,2)
+assert.equal(stats.totals.today,2)
+assert.equal(stats.users.find(x=>!x.personal).games,1)
+assert.equal(stats.users.find(x=>x.personal).saves,2)
+assert(!JSON.stringify(stats).includes('Проверка'))
+assert.equal(stats.cloud.status,'setup')
+assert.equal(db.prepare('SELECT count(*) n FROM hero_progress').get().n,1)
+const migrated=await (await hosted('/api/admin',next)).json()
+assert.equal(migrated.totals.total,2)
+assert.equal(migrated.totals.today,2);assert.deepEqual(migrated.users.map(u=>u.logins),[1,1])
+globalThis.fetch=async()=>Response.json({data:{viewer:{accounts:[{workersInvocationsAdaptive:[{sum:{requests:99}}],d1AnalyticsAdaptiveGroups:[{sum:{rowsRead:600,rowsWritten:33}}]}]}}})
+const metrics=await (await call('/api/admin',linked,null,'',{...opts,CF_ACCOUNT_ID:'test',CF_ANALYTICS_TOKEN:'test'})).json()
+assert.equal(metrics.cloud.reads,600)
+assert.equal(metrics.cloud.requests,99)
+console.log('admin ok')

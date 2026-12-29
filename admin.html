@@ -1,0 +1,72 @@
+<!doctype html><html lang="ru"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Small Hero · Админка</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1050px;padding: max(26px,env(safe-area-inset-top)) 18px 64px;font:16px/1.45 -apple-system,BlinkMacSystemFont,Arial;background:radial-gradient(ellipse at top,#112726,transparent 420px),#080a10;color:#f5f7ff;color-scheme:dark;--mint:#91f2cc}header,.line{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}a,b{color:var(--mint)}a{text-decoration:none}h1{font-size:34px;letter-spacing:-1px;margin:22px 0 4px}h2{font-size:21px;margin:26px 0 12px}p,small,label{color:#abb5c8;font-size:14px}button,input{border:1px solid #ffffff1a;color:inherit;font:inherit;background:#ffffff09;border-radius:14px;padding:10px 14px;max-width:100%}button{cursor:pointer;color:var(--mint)}button:disabled{opacity:.45}article,.card{border:1px solid #ffffff12;border-radius:20px;padding:18px;background:#ffffff08;min-width:0}.cards,.meters,.people{display:grid;gap:10px;grid-template-columns:repeat(4,1fr)}.meters,.people{grid-template-columns:1fr 1fr}.card strong{font-size:30px;display:block}#chart{display:flex;align-items:flex-end;gap:1%;height:105px;margin:15px 0 8px}#chart button{flex:1;padding:0;background:var(--mint);border:none;border-radius:5px 5px 1px 1px;min-height:4px}#chart button:focus{outline:2px solid white;outline-offset:1px}.track{height:7px;border-radius:8px;background:#ffffff14;margin:12px 0;overflow:hidden}.track i{display:block;height:100%;background:var(--mint)}.people strong{overflow-wrap:anywhere}.people p{margin:6px 0}.people b{font-size:14px}#pager{margin-top:15px}#msg{margin:0 0 16px}summary{cursor:pointer}details{margin-top:14px;color:#bac3d4;font-size:14px}form{display:flex;gap:8px;margin-bottom:16px}input{min-width:0}#hint{min-height:42px}code{overflow-wrap:anywhere}
+@media(max-width:650px){.cards{grid-template-columns:1fr 1fr}.meters,.people{grid-template-columns:1fr}article,.card{padding:14px}h1{font-size:30px}.card strong{font-size:26px}}
+</style>
+<header><a href="/">Small Hero</a><button id=reload>Обновить</button></header>
+<h1>Админка</h1><p id=msg role=status>Загрузка…</p>
+<main hidden>
+<div class=cards id=counts></div>
+<h2>Активность за 30 дней</h2>
+<article><small>Уникальные пользователи за день · UTC</small><div id=chart></div><div class=line id=dates></div><p id=hint></p></article>
+<h2>Бесплатные лимиты</h2>
+<div class=meters id=meters></div>
+<p id=note></p>
+<details><summary>Как подключить аналитику Cloudflare</summary><p>В настройках Worker добавь переменную CF_ACCOUNT_ID с идентификатором аккаунта и секрет CF_ANALYTICS_TOKEN с правом Account Analytics Read для этого аккаунта. Нажми Deploy. Токен не передаётся браузеру.</p><a href="https://dash.cloudflare.com/profile/api-tokens" target=_blank rel=noopener>Токены Cloudflare</a></details>
+<h2>Пользователи</h2>
+<p>За 30 дней · активность по входам, синхронизации, сохранениям и решениям игр. Последний визит округлён с точностью до 5 минут. Почта появится после нового входа через Google.</p>
+<form><input type=search placeholder="Почта или ID" aria-label="Почта или ID"><button>Найти</button></form>
+<div class=people id=users></div><div class=line id=pager><button id=prev>Назад</button><small id=page></small><button id=next>Дальше</button></div>
+</main>
+<script>
+const $=s=>document.querySelector(s),num=x=>Number(x||0).toLocaleString('ru'),date=(d,time=false)=>new Date(d).toLocaleString('ru',{timeZone:'UTC',day:'numeric',month:'short',...(time?{hour:'2-digit',minute:'2-digit',year:'numeric'}:{})})
+let offset=0,q='',seq=0
+function draw({totals:t,days,users,more,size,day,cloud:c}){
+ $('main').hidden=false
+ $('#msg').textContent='Регистрация открыта · '+date(Date.now(),true)+' UTC'
+ $('#counts').innerHTML=['Аккаунтов','Сегодня','За 7 дней','За 30 дней'].map((label,i)=>'<div class=card><small>'+label+'</small><strong>'+num([t.total,t.today,t.week,t.month][i])+'</strong></div>').join('')
+ const peak=Math.max(1,...days.map(d=>d.active)),start=Date.parse(day)-29*86400000
+ $('#chart').replaceChildren()
+ for(let i=0;i<30;i++){
+ const d=new Date(start+i*86400000).toISOString().slice(0,10),x=days.find(z=>z.day===d),bar=document.createElement('button')
+ bar.style.height=(x?.active||0)*100/peak+'%';bar.style.opacity=x?'1':'.15'
+ bar.title=date(d)+(x?' · пользователей '+x.active+' · сохранений '+x.saves+' · игр '+x.games:' · нет записей')
+ bar.setAttribute('aria-label',bar.title)
+ bar.onfocus=bar.onmouseenter=bar.onclick=()=>$('#hint').textContent=bar.title
+ $('#chart').append(bar);if(i===29)bar.onclick()
+ }
+ $('#dates').innerHTML='<small>'+date(start)+'</small><small>Сегодня</small>'
+ $('#meters').innerHTML=[['База Small Hero',size==null?null:size/1e6,500,' МБ'],['Запросы Workers',c.requests,100000,''],['Прочитано строк D1',c.reads,5000000,''],['Записано строк D1',c.writes,100000,'']].map(([label,v,max,u])=>{
+ const pct=v==null?null:v/max*100
+ return '<article><div class=line>'+label+'<b>'+(pct==null?'—':num(+pct.toFixed(2))+'%')+'</b></div><div class=track><i style="width:'+Math.min(100,pct||0)+'%;background:'+(pct>=80?'#ffbb80':'var(--mint)')+'"></i></div><small>'+(v==null?'Нет данных':num(v))+' из '+num(max)+u+'</small></article>'
+ }).join('')
+ $('#note').textContent=({ok:'Суточные показатели всего аккаунта с 00:00 UTC. Аналитика может обновляться с задержкой и использовать выборку.',setup:'Для суточных показателей подключи аналитику Cloudflare.',error:'Cloudflare не вернул статистику. Проверь ID аккаунта, токен и права.'})[c.status]
+ $('#users').replaceChildren()
+ for(const u of users){
+ const el=document.createElement('article')
+ el.innerHTML='<strong></strong><div><small></small></div><p>Регистрация · '+(u.joined?date(u.joined,true):'дата неизвестна')+'</p><p>Визит · '+(u.lastSeen?date(u.lastSeen,true):'нет данных')+'</p><b>Дней '+num(u.days)+' · Входов '+num(u.logins)+' · Сохранений '+num(u.saves)+' · Игр '+num(u.games)+'</b>'
+ el.querySelector('strong').textContent=u.email||(u.personal?'Владелец':'Профиль '+u.code)
+ el.querySelector('small').textContent=(u.personal?'Владелец':u.google?'Google':'Личный ключ')+' · ID '+u.code
+ $('#users').append(el)
+ }
+ if(!users.length)$('#users').textContent='Нет совпадений'
+ $('#prev').disabled=!offset;$('#next').disabled=!more;$('#page').textContent=users.length?(offset+1)+'–'+(offset+users.length):''
+}
+async function load(){
+ const n=++seq
+ $('#msg').textContent='Обновляю…'
+ try{
+ const r=await fetch('/api/admin?'+new URLSearchParams({offset,q}),{cache:'no-store'})
+ if([401,403].includes(r.status))return location.replace('/')
+ if(!r.ok)throw Error()
+ const data=await r.json();if(n===seq)draw(data)
+ }catch{$('#msg').textContent='Нет свежих данных. Попробуй обновить страницу.'}
+}
+$('#reload').onclick=load
+$('form').onsubmit=e=>{e.preventDefault();q=$('input').value;offset=0;load()}
+$('#next').onclick=()=>{offset+=40;load()}
+$('#prev').onclick=()=>{offset=Math.max(0,offset-40);load()}
+document.onvisibilitychange=()=>{if(document.hidden)$('main').hidden=true;else load()}
+window.onpageshow=e=>{if(e.persisted)load()}
+load()
+</script></html>

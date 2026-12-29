@@ -52,10 +52,11 @@ export default {async fetch(req,env){
  const write=(sql,...args)=>query(sql,args,'run')
  const user=read('hero')?await query('SELECT owner FROM hero_sessions WHERE token=? AND expires>?',[session,now]):null
  const owner=user?.owner
- const finish=async id=>{
+ const finish=async (id,email=null,created=false)=>{
   const token=random()
   await write('DELETE FROM hero_sessions WHERE expires<=? OR token=?',now,session)
   await write('INSERT INTO hero_sessions(token,owner,expires) VALUES(?,?,?)',await digest(token),id,now+2592000000)
+  await record(db,id,"login",now,email,created)
   const auth=cookie('hero',token,2592000)
   return path==='/auth/google/callback'?redirect('/',auth):new Response(null,{status:204,headers:{...headers,'Set-Cookie':auth}})
  }
@@ -76,7 +77,7 @@ export default {async fetch(req,env){
    const result=await write('INSERT OR IGNORE INTO hero_state(owner,revision,payload) VALUES(?,1,?)',id,JSON.stringify({goals:[],birth:''}))
    if(!result.meta.changes)return json({},409)
   }else if(!await query('SELECT 1 FROM hero_state WHERE owner=?',[id]))return json({},401)
-  return finish(id)
+  return finish(id,null,path==="/register")
  }
  if(google&&path.startsWith('/auth/google')){
   const callback=origin+'/auth/google/callback'
@@ -99,20 +100,34 @@ export default {async fetch(req,env){
     if(!access_token)return fail()
     const info=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+access_token}})
     if(!info.ok)return fail()
-    const {sub}=await info.json()
+    const {sub,email,email_verified}=await info.json()
     if(typeof sub!=='string'||!sub)return fail()
-    await write('INSERT OR IGNORE INTO hero_google(subject,owner) VALUES(?,?)',sub,owner||crypto.randomUUID())
+    const added=await write('INSERT OR IGNORE INTO hero_google(subject,owner) VALUES(?,?)',sub,owner||crypto.randomUUID())
     const link=await query('SELECT owner FROM hero_google WHERE subject=?',[sub])
     if(!link||owner&&link.owner!==owner)return fail()
-    return finish(link.owner)
+    return finish(link.owner,email_verified===true&&typeof email==="string"?email:null,!owner&&added.meta.changes===1)
    }catch{return fail()}
   }
  }
+ if(path==='/admin'||path==='/api/admin'){
+  if(!owner&&path==="/admin")return redirect("/")
+  if(owner!=='personal'||req.method!=='GET')return json({},403)
+  if(path==='/admin')return new Response(adminPage,{headers:{...headers,'Content-Type':'text/html;charset=utf-8'}})
+  return json(await report(env,req,now))
+ }
  if(!owner)return path==='/'?new Response(loginPage.replace('<!--google-->',google?'<button onclick="location.href=\'/auth/google\'">Войти через Google</button><p>Уже есть цели? Сначала войди по ключу или паролю и привяжи Google в профиле.</p>':''),{headers:{...headers,'Content-Type':'text/html;charset=utf-8'}}):json({},401)
+ const track=event=>record(db,owner,event,now).catch(()=>console.warn('Activity unavailable'))
+ if(path==='/api/game'&&req.method==='POST'&&req.headers.get('X-Account')===owner){await track('game');return json({ok:true})}
  if(path==='/api/profile')return json({google,linked:!!await query('SELECT 1 FROM hero_google WHERE owner=?',[owner]),personal:owner==='personal'})
  if(path==='/')return new Response(html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}})
  if(path!=='/api/state')return json({},404)
  if(req.method==='GET'){
+ await track('visit')
+ const rev=req.headers.get('X-Revision')
+ if(rev&&req.headers.get('X-Account')===owner){
+ const current=await db.prepare('SELECT revision FROM hero_state WHERE owner=?').bind(owner).first()
+ if(String(current?.revision??0)===rev)return json({revision:+rev,account:owner})
+ }
  let row
  try {
   row=await db.prepare('SELECT revision,payload FROM hero_state WHERE owner=?').bind(owner).first()
@@ -131,5 +146,6 @@ export default {async fetch(req,env){
  try{state=JSON.parse(raw);if(!valid(state))return json({},400)}catch{return json({},400)}
  const {revision,goals,birth}=state,payload=JSON.stringify({goals,birth})
  const result=revision===0?await db.prepare('INSERT OR IGNORE INTO hero_state(owner,revision,payload) VALUES(?,1,?)').bind(owner,payload).run():await db.prepare('UPDATE hero_state SET revision=revision+1,payload=? WHERE owner=? AND revision=?').bind(payload,owner,revision).run()
+ if(result.meta.changes===1)await track('save')
  return result.meta.changes===1?json({revision:revision+1}):json({},409)
 }}

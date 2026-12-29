@@ -14,7 +14,7 @@ async function refresh(){
  if(posting||reading||dlg.open||document.hidden||page===3)return
  reading=true
  try{
- const state=await api()
+ const state=await api({headers:account?{'X-Account':account,'X-Revision':String(revision)}:{}})
  if(account&&account!==state.account){location.reload();return}
  account=state.account
  if(posting||dlg.open||page===3||state.revision<revision)return
@@ -48,12 +48,12 @@ dlg.addEventListener('cancel',e=>{if(posting)e.preventDefault()})
 document.addEventListener('visibilitychange',refresh)
 window.addEventListener('pageshow',refresh)
 window.addEventListener('online',refresh)
-setInterval(refresh,15000)
+setInterval(refresh,60000)
 async function profile(){
  const res=await fetch('/api/profile',{cache:'no-store'})
  if(!res.ok)return location.reload()
  const p=await res.json()
- dlg.innerHTML='<h2>Мой аккаунт</h2><p>'+(p.personal?'Владелец':account.startsWith('key:')?'Личный ключ':'Вход через Google')+' · '+esc(account.slice(-6))+'</p>'+(p.linked?'<p>Google подключён</p>':p.google?'<button class=primary id=link>Подключить Google</button>':'')+'<button onclick="backup()">Скачать данные</button><br><button onclick="logout()">Выйти на этом устройстве</button><br><button onclick="dlg.close()">Закрыть</button>'
+ dlg.innerHTML='<h2>Мой аккаунт</h2><p>'+(p.personal?'Владелец':account.startsWith('key:')?'Личный ключ':'Вход через Google')+' · '+esc(account.slice(-6))+'</p>'+(p.linked?'<p>Google подключён</p>':p.google?'<button class=primary id=link>Подключить Google</button>':'')+(p.personal?'<button class=primary onclick="location.assign(\'/admin\')">Админка</button>':'')+'<button onclick="backup()">Скачать данные</button><br><button onclick="logout()">Выйти на этом устройстве</button><br><button onclick="dlg.close()">Закрыть</button>'
  dlg.showModal()
  if($('#link'))$('#link').onclick=async()=>{
  const r=await fetch('/auth/google/link',{method:'POST',headers:{'X-Account':account,'Content-Type':'application/json'},body:'{}'})
