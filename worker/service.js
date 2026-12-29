@@ -115,7 +115,9 @@ export default {async fetch(req,env){
    const note=owner?' Сейчас открыт другой профиль. Вход переключит аккаунт в этом браузере. Цели двух профилей останутся раздельными.':' Введи пароль Small Hero, заданный в Cloudflare как HERO_PASSWORD.'
    return new Response(ownerPage.replace('<!--switch-->',note),{headers:{...headers,'Content-Type':'text/html;charset=utf-8'}})
   }
-  if(owner!=='personal'||req.method!=='GET')return json({},403)
+  if(owner!=='personal')return json({},403)
+  if(path==='/api/admin'&&req.method==='DELETE')return deleteAccount(db,req,json)
+  if(req.method!=='GET')return json({},405)
   if(path==='/admin')return new Response(adminPage,{headers:{...headers,'Content-Type':'text/html;charset=utf-8'}})
   return json(await report(env,req,now))
  }

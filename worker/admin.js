@@ -1,17 +1,41 @@
-// The API token stays inside the Worker. Never send it or the raw GraphQL response to clients.
-async function cloudUsage(env, day){
- const id=env.CF_ACCOUNT_ID, token=env.CF_ANALYTICS_TOKEN
- if(!id||!token)return {status:'setup'}
- const query=`query Usage($id:String!){viewer{accounts(filter:{accountTag:$id}){
- workersInvocationsAdaptive(limit:1,filter:{datetime_geq:"${day}T00:00:00Z",datetime_leq:"${new Date().toISOString().slice(0,19)}Z"}){sum{requests}}
- d1AnalyticsAdaptiveGroups(limit:1,filter:{date_geq:"${day}",date_leq:"${day}"}){sum{rowsRead rowsWritten}}
- }}}`
- try{
-  const r=await fetch('https://api.cloudflare.com/client/v4/graphql',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({query,variables:{id}}),signal:AbortSignal.timeout(7000)})
-  const result=await r.json(),account=result.data?.viewer?.accounts?.[0]
-  if(!r.ok||!account||result.errors?.length)throw Error()
-  return {status:'ok',requests:account.workersInvocationsAdaptive[0]?.sum.requests??0,reads:account.d1AnalyticsAdaptiveGroups[0]?.sum.rowsRead??0,writes:account.d1AnalyticsAdaptiveGroups[0]?.sum.rowsWritten??0}
- }catch{return {status:'error'}}
+// Use separate requests so a dataset permission error doesn't hide the other counters.
+async function cloudUsage(env,day){
+ const id=env.CF_ACCOUNT_ID?.trim(),token=env.CF_ANALYTICS_TOKEN?.trim()
+ const missing=[!id&&'CF_ACCOUNT_ID',!token&&'CF_ANALYTICS_TOKEN'].filter(Boolean)
+ if(missing.length)return {status:'setup',missing}
+ if(!/^[0-9a-f]{32}$/i.test(id))return {status:'invalid'}
+ const end=new Date().toISOString().slice(0,19)+'Z'
+ async function get(dataset,filter,fields){
+  const query=`query Usage($id:String!){viewer{accounts(filter:{accountTag:$id}){
+    ${dataset}(limit:1,filter:{${filter}}){sum{${fields}}}
+  }}}`
+  try{
+   const r=await fetch('https://api.cloudflare.com/client/v4/graphql',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({query,variables:{id}}),signal:AbortSignal.timeout(7000)})
+   if([401,403].includes(r.status))return {error:'access'}
+   if(r.status===429)return {error:'limit'}
+   const result=await r.json()
+   const rows=result.data?.viewer?.accounts?.[0]?.[dataset]
+   if(result.errors?.length||!r.ok||!Array.isArray(rows))return {error:'query'}
+   if(!rows.length)return {error:'empty'}
+   return rows[0].sum||{error:'empty'}
+  }catch{return {error:'network'}}
+ }
+ const [worker,d1]=await Promise.all([
+  get('workersInvocationsAdaptive',`datetime_geq:"${day}T00:00:00Z",datetime_leq:"${end}"`,'requests'),
+  get('d1AnalyticsAdaptiveGroups',`date_geq:"${day}",date_leq:"${day}"`,'rowsRead rowsWritten')
+ ])
+ return {status:worker.error||d1.error?'partial':'ok',requests:worker.requests,reads:d1.rowsRead,writes:d1.rowsWritten,workerError:worker.error,d1Error:d1.error}
+}
+
+// D1 executes a batch transactionally. Never resolve an account by its short display code.
+async function deleteAccount(db,req,json){
+ const input=await req.json().catch(()=>null)
+ const id=input?.id
+ if(typeof id!=='string'||id.length<10||id==='personal'||input.confirm!==id.slice(-6))return json({error:'confirmation'},400)
+ const tables=['hero_sessions','hero_google','hero_activity','hero_state','hero_users']
+ const statements=tables.map(table=>db.prepare(`DELETE FROM ${table} WHERE owner=? AND owner<>'personal' AND EXISTS (SELECT 1 FROM hero_users WHERE owner=?)`).bind(id,id))
+ const results=await db.batch(statements)
+ return results.at(-1).meta.changes===1?json({deleted:true}):json({error:'missing'},404)
 }
 const utcDay=t=>new Date(t).toISOString().slice(0,10)
 async function initStats(db){
@@ -47,7 +71,7 @@ async function report(env,req,now){
  SELECT owner,max(seen) lastSeen,sum(case when day>=? then 1 else 0 end) days,
  sum(case when day>=? then saves else 0 end) saves,sum(case when day>=? then games else 0 end) games,
  sum(case when day>=? then logins else 0 end) logins FROM hero_activity GROUP BY owner)
- SELECT substr(u.owner,-6) code,u.joined,u.email,u.owner='personal' personal,
+ SELECT u.owner id,substr(u.owner,-6) code,u.joined,u.email,u.owner='personal' personal,
  g.owner IS NOT NULL google,a.lastSeen,a.days,a.saves,a.games,a.logins
  FROM hero_users u LEFT JOIN active a ON a.owner=u.owner LEFT JOIN hero_google g ON g.owner=u.owner
  WHERE instr(lower(coalesce(u.email,'')||' '||substr(u.owner,-6)),lower(?))>0

@@ -2,6 +2,11 @@
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:1050px;padding: max(26px,env(safe-area-inset-top)) 18px 64px;font:16px/1.45 -apple-system,BlinkMacSystemFont,Arial;background:radial-gradient(ellipse at top,#112726,transparent 420px),#080a10;color:#f5f7ff;color-scheme:dark;--mint:#91f2cc}header,.line{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}a,b{color:var(--mint)}a{text-decoration:none}h1{font-size:34px;letter-spacing:-1px;margin:22px 0 4px}h2{font-size:21px;margin:26px 0 12px}p,small,label{color:#abb5c8;font-size:14px}button,input{border:1px solid #ffffff1a;color:inherit;font:inherit;background:#ffffff09;border-radius:14px;padding:10px 14px;max-width:100%}button{cursor:pointer;color:var(--mint)}button:disabled{opacity:.45}article,.card{border:1px solid #ffffff12;border-radius:20px;padding:18px;background:#ffffff08;min-width:0}.cards,.meters,.people{display:grid;gap:10px;grid-template-columns:repeat(4,1fr)}.meters,.people{grid-template-columns:1fr 1fr}.card strong{font-size:30px;display:block}#chart{display:flex;align-items:flex-end;gap:1%;height:105px;margin:15px 0 8px}#chart button{flex:1;padding:0;background:var(--mint);border:none;border-radius:5px 5px 1px 1px;min-height:4px}#chart button:focus{outline:2px solid white;outline-offset:1px}.track{height:7px;border-radius:8px;background:#ffffff14;margin:12px 0;overflow:hidden}.track i{display:block;height:100%;background:var(--mint)}.people strong{overflow-wrap:anywhere}.people p{margin:6px 0}.people b{font-size:14px}#pager{margin-top:15px}#msg{margin:0 0 16px}summary{cursor:pointer}details{margin-top:14px;color:#bac3d4;font-size:14px}form{display:flex;gap:8px;margin-bottom:16px}input{min-width:0}#hint{min-height:42px}code{overflow-wrap:anywhere}
 @media(max-width:650px){.cards{grid-template-columns:1fr 1fr}.meters,.people{grid-template-columns:1fr}article,.card{padding:14px}h1{font-size:30px}.card strong{font-size:26px}}
+
+.danger{display:block;color:#ffaaa6;background:#e85f5811;border-color:#ff999930;margin-top:14px;font-size:14px}
+dialog{width:min(400px,92%);border-radius:22px;background:#151b24;border:1px solid #ffffff26;padding:22px;color:inherit}
+dialog::backdrop{background:#03060bd9}dialog h2{margin:0}dialog input{width:100%;margin:10px 0}dialog strong{overflow-wrap:anywhere}
+dialog .danger{margin:0}#warning,#deleteError{color:#ffb686}#note{white-space:pre-line}
 </style>
 <header><a href="/">Small Hero</a><button id=reload>Обновить</button></header>
 <h1>Админка</h1><p id=msg role=status>Загрузка…</p>
@@ -11,13 +16,22 @@
 <article><small>Уникальные пользователи за день · UTC</small><div id=chart></div><div class=line id=dates></div><p id=hint></p></article>
 <h2>Бесплатные лимиты</h2>
 <div class=meters id=meters></div>
-<p id=note></p>
+<p id=warning role=status></p><p id=note></p>
 <details><summary>Как подключить аналитику Cloudflare</summary><p>В настройках Worker добавь переменную CF_ACCOUNT_ID с идентификатором аккаунта и секрет CF_ANALYTICS_TOKEN с правом Account Analytics Read для этого аккаунта. Нажми Deploy. Токен не передаётся браузеру.</p><a href="https://dash.cloudflare.com/profile/api-tokens" target=_blank rel=noopener>Токены Cloudflare</a></details>
 <h2>Пользователи</h2>
 <p>За 30 дней · активность по входам, синхронизации, сохранениям и решениям игр. Последний визит округлён с точностью до 5 минут. Почта появится после нового входа через Google.</p>
 <form><input type=search placeholder="Почта или ID" aria-label="Почта или ID"><button>Найти</button></form>
 <div class=people id=users></div><div class=line id=pager><button id=prev>Назад</button><small id=page></small><button id=next>Дальше</button></div>
 </main>
+<dialog id=remove>
+<h2>Удалить аккаунт?</h2>
+<strong id=who></strong>
+<p>Пользователь потеряет доступ на всех устройствах. Его цели, история, статистика и привязка Google будут удалены из рабочей базы. В приложении отменить это действие нельзя.</p>
+<label for=confirmId>Для подтверждения введи ID <b id=expected></b></label>
+<input autocomplete=off autocapitalize=off spellcheck=false id=confirmId>
+<p id=deleteError role=alert></p>
+<div class=line><button id=cancel>Отмена</button><button class=danger id=erase disabled>Удалить навсегда</button></div>
+</dialog>
 <script>
 const $=s=>document.querySelector(s),num=x=>Number(x||0).toLocaleString('ru'),date=(d,time=false)=>new Date(d).toLocaleString('ru',{timeZone:'UTC',day:'numeric',month:'short',...(time?{hour:'2-digit',minute:'2-digit',year:'numeric'}:{})})
 let offset=0,q='',seq=0
@@ -36,21 +50,59 @@ function draw({totals:t,days,users,more,size,day,cloud:c}){
  $('#chart').append(bar);if(i===29)bar.onclick()
  }
  $('#dates').innerHTML='<small>'+date(start)+'</small><small>Сегодня</small>'
+ const warnings=[]
  $('#meters').innerHTML=[['База Small Hero',size==null?null:size/1e6,500,' МБ'],['Запросы Workers',c.requests,100000,''],['Прочитано строк D1',c.reads,5000000,''],['Записано строк D1',c.writes,100000,'']].map(([label,v,max,u])=>{
  const pct=v==null?null:v/max*100
- return '<article><div class=line>'+label+'<b>'+(pct==null?'—':num(+pct.toFixed(2))+'%')+'</b></div><div class=track><i style="width:'+Math.min(100,pct||0)+'%;background:'+(pct>=80?'#ffbb80':'var(--mint)')+'"></i></div><small>'+(v==null?'Нет данных':num(v))+' из '+num(max)+u+'</small></article>'
+ if(pct>=80)warnings.push(label+' · '+num(+pct.toFixed(1))+'%')
+ return '<article><div class=line>'+label+'<b>'+(pct==null?'—':num(+pct.toFixed(2))+'%')+'</b></div><div class=track><i style="width:'+Math.min(100,pct||0)+'%;background:'+(pct>=80?'#ffbb80':'var(--mint)')+'"></i></div><small>'+(v==null?'Нет данных':num(v))+' из '+num(max)+u+(v==null?'':' · осталось '+num(Math.max(0,max-v))+u)+'</small></article>'
  }).join('')
- $('#note').textContent=({ok:'Суточные показатели всего аккаунта с 00:00 UTC. Аналитика может обновляться с задержкой и использовать выборку.',setup:'Для суточных показателей подключи аналитику Cloudflare.',error:'Cloudflare не вернул статистику. Проверь ID аккаунта, токен и права.'})[c.status]
+ $('#warning').textContent=warnings.length?'Близко к лимиту: '+warnings.join(' / '):''
+ const reason={access:'нет доступа, проверь токен',query:'проверь Account ID и права Account Analytics Read',network:'нет связи с Cloudflare',limit:'слишком много запросов, повтори позже',empty:'данные пока не поступили'}
+ $('#note').textContent=c.status==='setup'?'Добавь в Worker '+(c.missing||[]).join(' и '):c.status==='invalid'?'Проверь CF_ACCOUNT_ID. Нужны 32 символа ID аккаунта Cloudflare.':[
+ 'Весь аккаунт с 00:00 UTC · данные Cloudflare могут поступать с задержкой и использовать выборку.',
+ c.workerError&&'Workers — '+reason[c.workerError],c.d1Error&&'D1 — '+reason[c.d1Error]].filter(Boolean).join('\n')
  $('#users').replaceChildren()
  for(const u of users){
  const el=document.createElement('article')
  el.innerHTML='<strong></strong><div><small></small></div><p>Регистрация · '+(u.joined?date(u.joined,true):'дата неизвестна')+'</p><p>Визит · '+(u.lastSeen?date(u.lastSeen,true):'нет данных')+'</p><b>Дней '+num(u.days)+' · Входов '+num(u.logins)+' · Сохранений '+num(u.saves)+' · Игр '+num(u.games)+'</b>'
  el.querySelector('strong').textContent=u.email||(u.personal?'Владелец':'Профиль '+u.code)
  el.querySelector('small').textContent=(u.personal?'Владелец':u.google?'Google':'Личный ключ')+' · ID '+u.code
+ if(!u.personal&&u.id){
+ const button=document.createElement('button')
+ button.className='danger';button.textContent='Удалить аккаунт'
+ button.onclick=()=>askDelete(u)
+ el.append(button)
+ }
  $('#users').append(el)
  }
  if(!users.length)$('#users').textContent='Нет совпадений'
  $('#prev').disabled=!offset;$('#next').disabled=!more;$('#page').textContent=users.length?(offset+1)+'–'+(offset+users.length):''
+}
+function askDelete(u){
+ const modal=$('#remove'),field=$('#confirmId'),erase=$('#erase'),cancel=$('#cancel')
+ $('#who').textContent=(u.email||'Профиль')+' · '+u.code
+ $('#expected').textContent=u.code
+ $('#deleteError').textContent=''
+ field.value='';erase.disabled=true
+ field.oninput=()=>erase.disabled=field.value.trim()!==u.code
+ cancel.onclick=()=>modal.close()
+ modal.oncancel=e=>{if(cancel.disabled)e.preventDefault()}
+ erase.onclick=async()=>{
+ if(field.value.trim()!==u.code||cancel.disabled)return
+ cancel.disabled=field.disabled=erase.disabled=true
+ try{
+ const r=await fetch('/api/admin',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:u.id,confirm:field.value.trim()})})
+ if([401,403].includes(r.status))return location.replace('/admin')
+ if(!r.ok&&r.status!==404)throw Error()
+ modal.close()
+ if(offset&&$('#users').children.length===1)offset-=40
+ $('#users').replaceChildren()
+ await load()
+ $('#msg').textContent=(r.ok?'Аккаунт удалён. ':'Профиль уже отсутствует. ')+$('#msg').textContent
+ }catch{$('#deleteError').textContent='Удаление не подтверждено. Обнови список и проверь аккаунт.'}
+ finally{cancel.disabled=field.disabled=false;field.value=''}
+ }
+ modal.showModal()
 }
 async function load(){
  const n=++seq
