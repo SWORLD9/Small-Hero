@@ -42,7 +42,14 @@ export default {async fetch(req,env){
  if(path!=='/api/state')return json({},404)
  const db=env.DB
  if(req.method==='GET'){
- const row=await db.prepare('SELECT revision,payload FROM hero_state WHERE owner=?').bind(owner).first()
+ let row
+ try {
+  row=await db.prepare('SELECT revision,payload FROM hero_state WHERE owner=?').bind(owner).first()
+ } catch(error) {
+  if(!/no such table: (?:main\.)?hero_state/i.test(error.message))throw error
+  await db.prepare(schema).run()
+  row=await db.prepare('SELECT revision,payload FROM hero_state WHERE owner=?').bind(owner).first()
+ }
  return json(row?{revision:row.revision,...JSON.parse(row.payload)}:{revision:0,goals:[],birth:''})
  }
  if(req.method!=='PUT'||req.headers.get('content-type')!=='application/json'||(req.headers.has('origin')&&req.headers.get('origin')!==new URL(req.url).origin))return json({},403)

@@ -1,0 +1,8 @@
+{
+  "name": "small-hero",
+  "main": "worker/index.js",
+  "compatibility_date": "2025-10-01",
+  "workers_dev": true,
+  "build": {"command": "python3 build.py"},
+  "d1_databases": [{"binding":"DB","database_name":"small-hero"}]
+}
