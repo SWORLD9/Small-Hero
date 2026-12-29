@@ -37,7 +37,18 @@ section .name{flex:1;text-align:left;color:white;font-size:16px;font-weight:600;
 .name small{display:block;margin-top:5px;font-size:12px}.bar{height:4px;border-radius:4px;background:#ffffff13;overflow:hidden}.bar i{display:block;background:var(--c);height:100%}
 section .line:first-child button:not(.name){color:var(--c);font-size:16px}
 h3,.name,.row span,small{overflow-wrap:anywhere}
-body{padding-top:max(30px,env(safe-area-inset-top))}nav button{font-size:13px}.tabs button{font-size:clamp(12px,3.4vw,14px)}</style>
+body{padding-top:max(30px,env(safe-area-inset-top))}nav button{font-size:13px}.tabs button{font-size:clamp(12px,3.4vw,14px)}
+.pair.single{grid-template-columns:1fr}
+.weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.weekdays button{font-size:14px;padding:0;height:40px;background:#242b37;border-radius:20px}
+.weekdays button[aria-pressed=true]{background:var(--m);color:#102324;font-weight:bold}
+#preview{display:block;margin-top:12px;line-height:1.5}
+#schedule select{text-overflow:ellipsis}
+#schedule p{font-size:14px;color:#ccd3df}
+.occurrence .name{flex:1;text-align:left;overflow-wrap:anywhere}
+.occurrence button:first-child{min-width:42px;color:var(--c);font-size:22px}
+.occurrence button[aria-pressed=true]+button{text-decoration:line-through;opacity:.7}
+</style>
 <header><button onclick="profile()">Мой аккаунт</button> <small></small></header><main></main><nav></nav><dialog></dialog>
 <script>
 const $=s=>document.querySelector(s),names=['Спорт','Шахматы','Английский','Код','Здоровье'],colors=['#81f3c7','#ffcf79','#78bdff','#bd9aff','#ff909d'],icons=['↗','♞','Aa','〈〉','♡'],labels=['Ближайшие','Развитие','Цели','Игры'],paths=['M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M7 15h3','M12 3a9 9 0 1 0 9 9H12zM15 2v7h7Q21 3 15 2','M4 6l2 2 4-5M4 16l2 2 4-5M13 6h8M13 16h8','M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2Z']
@@ -48,6 +59,8 @@ let db=[],saved='',closed=new Set()
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 /* include sync */
 /* include progress */
+/* include recurrence */
+/* include schedule */
 /* include goals */
 /* include dashboard */
 /* include games */

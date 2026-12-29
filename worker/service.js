@@ -6,7 +6,7 @@ function valid({revision,goals,birth}){
  if(!g||!Number.isSafeInteger(g.id)||g.id<=0||seen.has(g.id)||!seen.has(g.parent)||seen.get(g.parent)>200||
  typeof g.title!=='string'||typeof g.skill!=='string'||typeof g.color!=='string'||!(/^#[a-f0-9]{6}$/i.test(g.color)||(g.parent&&g.color===''))||
  !date(g.start)||!date(g.end)||g.start>g.end||!Array.isArray(g.log)||!g.log.every(e=>e&&date(e.date)&&Number.isFinite(e.amount)&&e.amount>0)||
- ![g.target,g.weight].every(x=>Number.isFinite(x)&&x>0)||!Number.isInteger(g.type)||g.type<0||g.type>5)return false
+ ![g.target,g.weight].every(x=>Number.isFinite(x)&&x>0)||!Number.isInteger(g.type)||g.type<0||g.type>5||!validRepeat(g))return false
  seen.set(g.id,seen.get(g.parent)+1)
  }
  return true

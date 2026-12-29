@@ -12,7 +12,7 @@ async function api(options={}){
 }
 async function refresh(){
  if(posting||reading||dlg.open||document.hidden||page===3)return
- if(page===1&&dashboardDay&&dashboardDay!==today())render()
+ if((page===1&&dashboardDay&&dashboardDay!==today())||(page===0&&upcomingDay!==today()))render()
  reading=true
  try{
  const state=await api({headers:account?{'X-Account':account,'X-Revision':String(revision)}:{}})

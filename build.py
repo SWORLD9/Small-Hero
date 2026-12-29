@@ -10,7 +10,7 @@ def statements(path):
     return [q.strip() for q in read(path).split(';') if q.strip()]
 
 app = read('app.html')
-for name in ['sync', 'progress', 'goals', 'dashboard', 'games']:
+for name in ['sync', 'progress', 'recurrence', 'schedule', 'goals', 'dashboard', 'games']:
     tag = '/* include ' + name + ' */'
     assert app.count(tag) == 1
     app = app.replace(tag, read('sync.js' if name == 'sync' else f'client/{name}.js'))
@@ -22,4 +22,4 @@ assets = dict(
     adminSchema=statements('0002_admin.sql')
 )
 bundle = ''.join(f'const {k}={json.dumps(v,ensure_ascii=False)};\n' for k,v in assets.items())
-Path('worker/index.js').write_text(bundle+read('worker/admin.js')+'\n'+read('worker/service.js'),encoding='utf-8')
+Path('worker/index.js').write_text(bundle+read('client/recurrence.js')+read('worker/admin.js')+'\n'+read('worker/service.js'),encoding='utf-8')

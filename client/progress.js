@@ -14,7 +14,11 @@ const total=g=>round(g.log.reduce((a,e)=>a+e.amount,0))
 // Stop at the first due goal on each path so its children count only once.
 function dueGoals(list,[lo,hi]){
  if(!lo)return list
- return list.flatMap(g=>g.end>=lo&&g.end<=hi?[g]:dueGoals(kids(g.id),[lo,hi]))
+ return list.flatMap(g=>{
+  if(!g.repeat)return g.end>=lo&&g.end<=hi?[g]:dueGoals(kids(g.id),[lo,hi])
+  const scheduled=repeatScore(g,lo,hi)
+  return scheduled?[{...g,scheduled}]:[]
+ })
 }
 function combine(list){
  let sum=0,out={fact:0,elapsed:0}
@@ -31,10 +35,11 @@ function additive(g,sub){
  return numeric(g)&&sub.every(x=>goalType(x.type)===goalType(g.type))
 }
 function score(g){
+ if(g.repeat)return g.scheduled||repeatScore(g)
  const sub=kids(g.id)
  if(sub.length&&!additive(g,sub))return combine(sub)
  // A numeric milestone contributes earned units, not its completion percentage.
- const amount=total(g)+sub.reduce((sum,x)=>sum+score(x).fact*x.target,0)
+ const amount=total(g)+sub.reduce((sum,x)=>sum+(x.repeat?score(x).done:score(x).fact*x.target),0)
  const from=dayNo(g.start),len=dayNo(g.end)-from+1
  const elapsed=Math.max(0,Math.min(1,(dayNo(today())-from+1)/len))
  return {fact:amount/g.target,elapsed}

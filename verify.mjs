@@ -168,3 +168,32 @@ assert.equal(score(words).fact,.15)
 progress.set([{...words,type:5},ten,{...ten,id:5,weight:3,log:[],end:'2026-10-01'}])
 assert.equal(score({...words,type:5}).fact,.25)
 console.log('calendar, deadlines, nested quantities and weights ok')
+
+// Recurring tasks use inclusive calendar dates, including across DST and New Year.
+const seriesTest=runInNewContext(['progress','recurrence'].map(name=>readFileSync('client/'+name+'.js','utf8')).join('\n')+`
+ ;({occurrences,resolveSeries,validRepeat,dueGoals,combine})`,{db:[]})
+const recipe={unit:'week',days:[1,3],step:2,mode:'date',stop:'count',count:13}
+const series={...words,type:3,start:'2026-12-29',repeat:recipe,log:[{date:'2026-12-29',amount:1}],
+ ...seriesTest.resolveSeries('2026-12-29','9999-12-31',recipe)}
+assert.equal(series.target,13)
+assert.equal(series.end,'2027-03-23')
+assert.equal(seriesTest.validRepeat(series),true)
+assert.equal(seriesTest.validRepeat({...series,repeat:{...recipe,step:0}}),false)
+assert.equal(seriesTest.validRepeat({...series,repeat:{...recipe,days:[]}}),false)
+assert.equal(seriesTest.combine(seriesTest.dueGoals([series],['2026-12-28','2027-01-03'])).fact,.5)
+assert.equal(seriesTest.dueGoals([series],['2027-01-04','2027-01-10']).length,0)
+const dates=(start,end,rule)=>Array.from(seriesTest.occurrences({start,end,repeat:{...recipe,stop:'until',step:1,...rule}}))
+assert.deepEqual(dates('2026-12-29','2027-03-31',{unit:'month',mode:'last'}),['2026-12-29','2027-01-26','2027-02-23','2027-03-30'])
+assert.deepEqual(dates('2026-12-29','2027-03-31',{unit:'month',mode:'ordinal'}),['2026-12-29','2027-03-30'])
+assert.deepEqual(dates('2028-01-31','2028-03-31',{unit:'month'}),['2028-01-31','2028-03-31'])
+assert.deepEqual(dates('2028-02-29','2032-02-29',{unit:'year'}),['2028-02-29','2032-02-29'])
+assert.deepEqual(dates('2026-12-26','2026-12-29',{days:[0,1,2,3,4]}),['2026-12-28','2026-12-29'])
+assert.deepEqual(dates('2026-03-07','2026-03-09',{unit:'day'}),['2026-03-07','2026-03-08','2026-03-09'])
+console.log('recurrence presets, interval, end dates, series progress ok')
+const testSession=await login()
+const snapshot=await (await send(testSession)).json()
+const task={...goals[0],...series}
+assert.equal((await send(testSession,{...snapshot,goals:[task]})).status,200)
+assert.deepEqual((await (await send(await login())).json()).goals,[task])
+assert.equal((await send(testSession,{...snapshot,goals:[{...task,repeat:{...recipe,step:0}}]})).status,400)
+console.log('series persist across sessions and invalid rules are rejected')
