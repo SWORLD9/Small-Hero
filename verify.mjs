@@ -212,3 +212,65 @@ for(const weights of [[1],[2,1],[5,3,2],[.01,1000000,.01,1],[1,1,1,1]]){
 }
 assert.equal(chartSectors([{list:[{weight:1},{weight:2}]},{list:[{weight:3}]}],1).sectors[0].share,.5)
 console.log('weighted chart angles, grouped goals and hit testing ok')
+
+// Exercise the actual browser handlers with a delayed initial state response.
+async function backupFixture(snapshot, fail=false){
+ const downloads=[],alerts=[],confirmations=[],writes=[],renders=[]
+ let resolveState,acceptRestore=false
+ const pending=new Promise(resolve=>{resolveState=resolve})
+ const dlg={open:false,innerHTML:'',addEventListener(){},showModal(){this.open=true},close(){this.open=false}}
+ const ctx={
+  dlg,storeNotice:{textContent:''},document:{hidden:false,addEventListener(){},createElement(){return {click(){}}}},
+  window:{addEventListener(){}},setInterval(){},setTimeout,clearTimeout,AbortController,Blob,
+  URL:{createObjectURL(blob){downloads.push(blob);return 'blob:test'},revokeObjectURL(){}},
+  fetch:async(path,options)=>{
+   if(path==='/api/profile')return Response.json({personal:true})
+   if(options?.method==='PUT'){writes.push(JSON.parse(options.body));return Response.json({...snapshot,revision:snapshot.revision+1})}
+   return pending
+  },
+  location:{reload(){throw Error('Unexpected reload')}},alert:m=>alerts.push(m),
+  confirm:m=>{confirmations.push(m);return acceptRestore},$:s=>s==='main'?{innerHTML:''}:null,esc:String,
+  page:1,dashboardDay:'2027-01-01',today:()=> '2027-01-01',
+  render(){renders.push(true)},db:[],validRepeat:()=>true,types:[1,1,1,1],goalType:x=>x,dayNo:Date.parse
+ }
+ // The real handlers share the same lexical state as the built app.
+ const source=['sync.js','client/goals.js'].map(p=>readFileSync(p,'utf8')).join('\n')
+ const app=runInNewContext(source+'\n;({refresh,profile,backup,restore,state:()=>({account,revision,db,birth})})',ctx)
+ const loading=app.refresh()
+ await app.profile()
+ assert.equal(dlg.open,true)
+ app.backup()
+ assert.equal(downloads.length,0,'must not export an uninitialized snapshot')
+ assert.equal(writes.length,0)
+ await app.restore({files:[{text:async()=>JSON.stringify({version:1,goals:[],birth:''})}]})
+ assert.equal(writes.length,0,'must not import before the existing goals load')
+ assert.equal(confirmations.length,0,'must not show a misleading empty-account confirmation')
+ resolveState(fail?new Response('',{status:503}):Response.json(snapshot))
+ await loading
+ if(fail){
+  app.backup()
+  assert.equal(downloads.length,0,'failed initial fetch must not permit backup')
+  return
+ }
+ assert.equal(app.state().revision,snapshot.revision,'initial load must be applied while profile is open')
+ assert.equal(dlg.open,true,'initial load must not close the profile')
+ app.backup()
+ assert.equal(downloads.length,1)
+ const backup=JSON.parse(await downloads[0].text())
+ assert.deepEqual(backup,{version:1,goals:snapshot.goals,birth:snapshot.birth})
+ await app.restore({files:[{text:async()=>JSON.stringify({version:1,goals:[],birth:''})}]})
+ assert.equal(confirmations.length,1)
+ assert.match(confirmations[0],new RegExp('Сейчас: '+snapshot.goals.length))
+ assert.match(confirmations[0],/В копии: 0/)
+ if(snapshot.goals.length)assert.match(confirmations[0],/удалены/)
+ assert.equal(writes.length,0,'cancelling the warning must not write anything')
+ acceptRestore=true
+ await app.restore({files:[{text:async()=>JSON.stringify({version:1,goals:[],birth:''})}]})
+ assert.equal(writes.length,1,'confirmed restore should still work')
+ assert.equal(writes[0].revision,snapshot.revision)
+ assert.deepEqual(writes[0].goals,[])
+}
+await backupFixture({account:'personal',revision:3,goals:[{...goals[0],...series,log:[{date:'2027-01-01',amount:1}]}],birth:'1990-01-01'})
+await backupFixture({account:'key:test',revision:0,goals:[],birth:''})
+await backupFixture({account:'personal',revision:3,goals:[],birth:''},true)
+console.log('backup startup race, empty account, failed read and restore confirmation ok')
