@@ -1,5 +1,6 @@
 let account='',revision=-1, posting=false, reading=false
 const notice=t=>storeNotice.textContent=t
+const snapshotReady=()=>account!==''&&revision>=0
 async function api(options={}){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000)
  try{
@@ -11,14 +12,15 @@ async function api(options={}){
  }finally{clearTimeout(timer)}
 }
 async function refresh(){
- if(posting||reading||dlg.open||document.hidden||page===3)return
+ // The first snapshot must load even if the read-only account dialog is open.
+ if(posting||reading||(dlg.open&&snapshotReady())||document.hidden||page===3)return
  if((page===1&&dashboardDay&&dashboardDay!==today())||(page===0&&upcomingDay!==today()))render()
  reading=true
  try{
  const state=await api({headers:account?{'X-Account':account,'X-Revision':String(revision)}:{}})
  if(account&&account!==state.account){location.reload();return}
  account=state.account
- if(posting||dlg.open||page===3||state.revision<revision)return
+ if(posting||(dlg.open&&snapshotReady())||page===3||state.revision<revision)return
  if(state.revision!==revision){
  db=state.goals;birth=state.birth;revision=state.revision
  render()
