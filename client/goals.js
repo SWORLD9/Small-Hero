@@ -115,10 +115,21 @@ function node(g,depth=0){
 function goals(){
  return '<button class=primary onclick="edit()">＋ Добавить цель</button>'+(db.length?skills().map(s=>'<h3>'+esc(s)+' · '+pct(combine(group(s)).fact)+'</h3>'+group(s).map(g=>node(g)).join('')).join(''):'<p>Например, создай цель «Английский до C1», а затем добавь этапы B1 и B2.</p>')+'<p><small>Цели синхронизируются между устройствами. Для переноса из старой версии загрузи JSON-копию.</small></p><div class=line><button onclick="backup()">Скачать копию</button><button onclick="document.getElementById(\'file\').click()">Загрузить копию</button></div><button onclick="logout()">Выйти на этом устройстве</button><input hidden type=file id=file accept=".json" onchange="restore(this)">'
 }
+function ensureBackupReady(){
+ if(!snapshotReady()){
+  alert('Цели ещё не загружены. Дождись загрузки и попробуй снова.')
+  refresh()
+  return false
+ }
+ if(posting){alert('Дождись завершения сохранения.');return false}
+ return true
+}
 function backup(){
+ if(!ensureBackupReady())return
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,goals:db,birth})],{type:'application/json'}));a.download='small-hero-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
 async function restore(input){
+ if(!ensureBackupReady()){input.value='';return}
  try{
  const file=JSON.parse(await input.files[0].text()),data=Array.isArray(file)?file:file.goals,seen=new Set([0])
  if(!Array.isArray(file)&&!(file.birth===''||typeof file.birth==='string'&&/^\d{4}-\d\d-\d\d$/.test(file.birth)))throw Error()
@@ -127,8 +138,11 @@ async function restore(input){
  if(!validRepeat(g)||!Number.isSafeInteger(g.id)||g.id<=0||seen.has(g.id)||!seen.has(g.parent)||typeof g.title!=='string'||typeof g.skill!=='string'||typeof g.color!=='string'||!/^#[a-f0-9]{6}$/i.test(g.color)&&!(g.parent&&g.color==='')||![g.start,g.end,...g.log.map(e=>e.date)].every(d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(dayNo(d)))||![g.weight,g.target,...g.log.map(e=>e.amount)].every(v=>Number.isFinite(v)&&v>0)||!Number.isInteger(g.type)||!types[goalType(g.type)])throw Error()
  seen.add(g.id)
  }
- if(confirm('Заменить данные этого аккаунта данными из копии?'))commit(data,Array.isArray(file)?birth:file.birth)
+ if(!ensureBackupReady())return
+ const warning=db.length&&data.length===0?'\nВсе текущие цели будут удалены.':''
+ if(confirm('Заменить данные этого аккаунта данными из копии?\nСейчас: '+db.length+' целей. В копии: '+data.length+' целей.'+warning))commit(data,Array.isArray(file)?birth:file.birth)
  }catch{alert('Не удалось прочитать копию Small Hero.')}
+ finally{input.value=''}
 }
 let upcomingDay=""
 function upcoming(){
